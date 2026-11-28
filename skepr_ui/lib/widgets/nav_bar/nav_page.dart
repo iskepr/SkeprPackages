@@ -1,10 +1,12 @@
 import "package:flutter/material.dart";
 import "package:skepr_ui/skepr_ui.dart";
+import "package:skepr_ui/widgets/nav_bar/pull_refresh_wrapper.dart";
 import "package:url_launcher/url_launcher.dart";
 
 export "package:skepr_ui/widgets/header.dart";
 export "package:skepr_ui/widgets/nav_bar/nav_bar.dart";
 export "package:skepr_ui/widgets/nav_bar/nav_bar_entity.dart";
+export "package:skepr_ui/widgets/nav_bar/pull_refresh_wrapper.dart";
 
 class NavPage extends StatelessWidget {
   const NavPage({
@@ -18,7 +20,7 @@ class NavPage extends StatelessWidget {
     this.isScrollable = true,
     this.overlapHeader = false,
     this.withMyLink = true,
-    this.onRefresh = Future.value,
+    this.onRefresh,
     this.padding,
   });
 
@@ -30,47 +32,76 @@ class NavPage extends StatelessWidget {
   final bool reverse, isScrollable, overlapHeader;
   final bool withMyLink;
   final EdgeInsets? padding;
-  final Future<void> Function() onRefresh;
+  final Future<void> Function()? onRefresh;
+
+  bool get enableRefresh => onRefresh != null;
 
   @override
   Widget build(BuildContext context) {
     final double statusBarHeight = MediaQuery.of(context).padding.top;
     final double totalTopPadding = statusBarHeight + 65;
 
-    Widget finalBody;
-
-    if (pages != null) {
-      finalBody = PageView.builder(
-        controller: pageController,
-        onPageChanged: onPageChanged,
-        itemCount: pages!.length,
-        itemBuilder: (context, index) {
-          final pageContent = _buildContent(pages![index], totalTopPadding);
-          return isScrollable
-              ? SingleChildScrollView(
-                  reverse: reverse,
-                  padding: EdgeInsets.only(top: totalTopPadding),
-                  child: pageContent,
-                )
-              : pageContent;
-        },
-      );
-    } else {
-      final pageContent = _buildContent(child!, totalTopPadding);
-      finalBody = isScrollable
-          ? SingleChildScrollView(
-              reverse: reverse,
-              padding: EdgeInsets.only(top: totalTopPadding),
-              child: pageContent,
-            )
-          : pageContent;
-    }
+    final Widget finalBody = pages != null
+        ? PageView.builder(
+            controller: pageController,
+            onPageChanged: onPageChanged,
+            itemCount: pages!.length,
+            itemBuilder: (context, index) => _buildScrollablePage(
+              _buildContent(pages![index], totalTopPadding),
+              totalTopPadding,
+            ),
+          )
+        : _buildScrollablePage(
+            _buildContent(child!, totalTopPadding),
+            totalTopPadding,
+          );
 
     return Stack(
       children: [
         Positioned.fill(child: finalBody),
         Positioned(top: 0, left: 0, right: 0, child: header),
       ],
+    );
+  }
+
+  Widget _buildScrollablePage(Widget pageContent, double totalTopPadding) {
+    if (!isScrollable) {
+      if (!enableRefresh || reverse) return pageContent;
+
+      return PullRefreshWrapper(
+        topOffset: totalTopPadding,
+        onRefresh: onRefresh!,
+        builder: (controller) => CustomScrollView(
+          controller: controller,
+          physics: const ClampingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            SliverFillRemaining(hasScrollBody: false, child: pageContent),
+          ],
+        ),
+      );
+    }
+
+    if (!enableRefresh || reverse) {
+      return SingleChildScrollView(
+        reverse: reverse,
+        padding: EdgeInsets.only(top: totalTopPadding),
+        child: pageContent,
+      );
+    }
+
+    return PullRefreshWrapper(
+      topOffset: totalTopPadding,
+      onRefresh: onRefresh!,
+      builder: (controller) => SingleChildScrollView(
+        controller: controller,
+        physics: const ClampingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        padding: EdgeInsets.only(top: totalTopPadding),
+        child: pageContent,
+      ),
     );
   }
 

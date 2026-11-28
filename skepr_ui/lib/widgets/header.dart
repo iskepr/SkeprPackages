@@ -18,7 +18,7 @@ class Header extends StatelessWidget {
        );
 
   final List<Widget>? start;
-  final Object? title;
+  final Object title;
   final Widget? center;
   final List<Widget>? end;
   final bool? withBackButton;
@@ -33,28 +33,30 @@ class Header extends StatelessWidget {
     final leftSide = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (start != null) MyMaterial(child: Row(children: start!)),
-        if (title != null) ...[
-          if (start != null) const SizedBox(width: kSmallPadding),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: title is String
-                  ? Text(
-                      title as String,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: kLargeFont,
-                        height: 2,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    )
-                  : title as Widget,
-            ),
-          ),
+        if (start != null) ...[
+          MyMaterial(child: Row(children: start!)),
+          const SizedBox(width: kSmallPadding),
         ],
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: switch (title) {
+              final String text => Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: kLargeFont,
+                  height: 2,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              final Widget widget => widget,
+              _ => const SizedBox.shrink(),
+            },
+          ),
+        ),
       ],
     );
 
@@ -76,11 +78,13 @@ class Header extends StatelessWidget {
 
     final middle = center == null
         ? null
-        : DefaultTextStyle.merge(
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            child: center!,
+        : IntrinsicWidth(
+            child: DefaultTextStyle.merge(
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              child: center!,
+            ),
           );
 
     return Container(
@@ -88,7 +92,7 @@ class Header extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
-          colors: [bg.withOpacity(0), bg],
+          colors: [bg.withValues(alpha: 0), bg],
         ),
       ),
       padding: EdgeInsets.symmetric(
@@ -97,7 +101,7 @@ class Header extends StatelessWidget {
       ),
       child: SafeArea(
         bottom: false,
-        child: _AppleHeaderBar(
+        child: _HeaderBar(
           leading: leftSide,
           middle: middle,
           trailing: rightSide,
@@ -110,9 +114,9 @@ class Header extends StatelessWidget {
 
 enum _HeaderSlot { leading, middle, trailing }
 
-class _AppleHeaderBar
+class _HeaderBar
     extends SlottedMultiChildRenderObjectWidget<_HeaderSlot, RenderBox> {
-  const _AppleHeaderBar({
+  const _HeaderBar({
     required this.leading,
     this.middle,
     this.trailing,
@@ -137,7 +141,7 @@ class _AppleHeaderBar
   @override
   SlottedContainerRenderObjectMixin<_HeaderSlot, RenderBox> createRenderObject(
     BuildContext context,
-  ) => _RenderAppleHeader(
+  ) => _RenderHeaderBar(
     spacing: spacing,
     textDirection: Directionality.of(context),
   );
@@ -145,7 +149,7 @@ class _AppleHeaderBar
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant _RenderAppleHeader renderObject,
+    covariant _RenderHeaderBar renderObject,
   ) {
     renderObject
       ..spacing = spacing
@@ -153,9 +157,9 @@ class _AppleHeaderBar
   }
 }
 
-class _RenderAppleHeader extends RenderBox
+class _RenderHeaderBar extends RenderBox
     with SlottedContainerRenderObjectMixin<_HeaderSlot, RenderBox> {
-  _RenderAppleHeader({
+  _RenderHeaderBar({
     required double spacing,
     required TextDirection textDirection,
   }) : _spacing = spacing,
@@ -199,17 +203,28 @@ class _RenderAppleHeader extends RenderBox
       return child.size;
     }
 
-    final trailingSize = layout(trailing, maxWidth * 0.45);
-    final trailingSpace = trailing != null ? trailingSize.width + spacing : 0.0;
+    void place(RenderBox? child, double x) {
+      if (child == null) return;
+      (child.parentData as BoxParentData).offset = Offset(x, 0.0);
+    }
 
-    final leadingWidth = middle != null
-        ? (maxWidth - trailingSpace - spacing).clamp(0.0, maxWidth * 0.45)
-        : maxWidth - trailingSpace;
-    final leadingSize = layout(leading, leadingWidth);
+    final trailingSize = layout(trailing, maxWidth);
+    final trailingOccupied = trailingSize.width > 0
+        ? trailingSize.width + spacing
+        : 0.0;
 
-    final startOccupied = leading != null ? leadingSize.width + spacing : 0.0;
-    final endOccupied = trailing != null ? trailingSize.width + spacing : 0.0;
-    final middleSize = layout(middle, maxWidth - startOccupied - endOccupied);
+    final maxLeadingWidth = middle != null
+        ? (maxWidth - trailingOccupied - spacing).clamp(0.0, maxWidth * 0.45)
+        : maxWidth - trailingOccupied;
+    final leadingSize = layout(leading, maxLeadingWidth);
+    final startOccupied = leadingSize.width > 0
+        ? leadingSize.width + spacing
+        : 0.0;
+
+    final middleSize = layout(
+      middle,
+      maxWidth - startOccupied - trailingOccupied,
+    );
 
     final finalHeight = constraints.constrainHeight(
       [
@@ -220,24 +235,16 @@ class _RenderAppleHeader extends RenderBox
     );
     size = Size(maxWidth, finalHeight);
 
-    void place(RenderBox? child, Size childSize, double x) {
-      if (child == null) return;
-      (child.parentData as BoxParentData).offset = Offset(
-        x,
-        (finalHeight - childSize.height) / 2,
-      );
-    }
-
-    place(leading, leadingSize, isRtl ? maxWidth - leadingSize.width : 0.0);
-    place(trailing, trailingSize, isRtl ? 0.0 : maxWidth - trailingSize.width);
+    place(leading, isRtl ? maxWidth - leadingSize.width : 0.0);
+    place(trailing, isRtl ? 0.0 : maxWidth - trailingSize.width);
 
     if (middle != null) {
       final idealX = (maxWidth - middleSize.width) / 2;
-      final minX = isRtl ? endOccupied : startOccupied;
+      final minX = isRtl ? trailingOccupied : startOccupied;
       final maxX = isRtl
           ? maxWidth - startOccupied - middleSize.width
-          : maxWidth - endOccupied - middleSize.width;
-      place(middle, middleSize, minX <= maxX ? idealX.clamp(minX, maxX) : minX);
+          : maxWidth - trailingOccupied - middleSize.width;
+      place(middle, minX <= maxX ? idealX.clamp(minX, maxX) : minX);
     }
   }
 
