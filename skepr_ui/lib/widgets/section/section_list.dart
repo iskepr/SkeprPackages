@@ -1,7 +1,7 @@
 import "package:flutter/material.dart";
 import "package:skepr_ui/skepr_ui.dart";
 
-const int kDefaultSectionListInitialItems = 30;
+const int kDefaultSectionListInitialItems = 50;
 const int kDefaultSectionListIncrement = 30;
 
 class SectionList<T> extends StatefulWidget {
