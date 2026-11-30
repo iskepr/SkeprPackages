@@ -42,6 +42,7 @@ class Input extends StatefulWidget {
     this.autofillHints,
     this.fullWidth = false,
     this.actionButtons,
+    this.contentInsertionConfiguration,
   });
 
   final String? labelText, value;
@@ -70,6 +71,7 @@ class Input extends StatefulWidget {
   final Iterable<String>? autofillHints;
   final bool fullWidth;
   final List<Widget>? actionButtons;
+  final ContentInsertionConfiguration? contentInsertionConfiguration;
 
   @override
   State<Input> createState() => _InputState();
@@ -155,6 +157,7 @@ class _InputState extends State<Input> {
       keyType: widget.keyType,
       autofillHints: widget.autofillHints,
       actionButtons: widget.actionButtons,
+      contentInsertionConfiguration: widget.contentInsertionConfiguration,
     );
   }
 }

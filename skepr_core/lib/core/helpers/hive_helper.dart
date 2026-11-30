@@ -80,10 +80,12 @@ class HiveHelper {
     }
   }
 
+  static bool isListEmpty(String boxName) => Hive.box(boxName).isEmpty;
+
   static Future<void> saveListData<T>(String boxName, List<T> data) async {
     final box = Hive.box(boxName);
     await box.clear();
-    await box.addAll(data);
+    if (data.isNotEmpty) await box.addAll(data);
     _memoryIdMaps.remove(boxName);
   }
 

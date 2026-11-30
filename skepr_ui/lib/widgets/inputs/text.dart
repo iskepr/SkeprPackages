@@ -27,6 +27,7 @@ class TextF extends StatefulWidget {
     this.keyType,
     this.autofillHints,
     this.actionButtons,
+    this.contentInsertionConfiguration,
   });
 
   final TextEditingController controller;
@@ -49,6 +50,7 @@ class TextF extends StatefulWidget {
   final TextInputType? keyType;
   final Iterable<String>? autofillHints;
   final List<Widget>? actionButtons;
+  final ContentInsertionConfiguration? contentInsertionConfiguration;
 
   @override
   State<TextF> createState() => _TextFState();
@@ -72,6 +74,12 @@ class _TextFState extends State<TextF> {
       initialValue: widget.controller.text,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       builder: (state) {
+        final effectiveBg =
+            widget.bg ??
+            (state.hasError
+                ? context.error.withValues(alpha: 0.1)
+                : Colors.transparent);
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -83,71 +91,76 @@ class _TextFState extends State<TextF> {
               margin:
                   widget.margin ??
                   const EdgeInsets.symmetric(vertical: kSmallPadding),
-              child: Row(
-                crossAxisAlignment: multiLines
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.center,
-                children: [
-                  if (widget.withButton != null) _buildButton(context),
-                  Expanded(
-                    child: TextField(
-                      controller: widget.controller,
-                      obscureText: _obscureText,
-                      maxLength: widget.maxLength,
-                      maxLines: _obscureText ? 1 : widget.maxLines,
-                      textAlign: widget.textAlign,
-                      enabled: !widget.desabled,
-                      onTap: widget.onTap,
-                      focusNode: widget.focusNode,
-                      autofillHints: widget.autofillHints,
-                      keyboardType: multiLines
-                          ? TextInputType.multiline
-                          : widget.keyType,
-                      onSubmitted: (value) {
-                        widget.onSubmite?.call();
-                        widget.onSubmitted?.call(widget.controller.text);
-                      },
-                      onChanged: (value) {
-                        state.didChange(value);
-                        widget.onChanged?.call(value);
-                      },
-                      decoration: widget.decoration.copyWith(
-                        fillColor:
-                            widget.bg ??
-                            (state.hasError
-                                ? context.error.withValues(alpha: 0.1)
-                                : Colors.transparent),
-                        errorText: null,
-                        errorStyle: const TextStyle(height: 0, fontSize: 0),
-                        suffixIconConstraints: widget.isPass
-                            ? const BoxConstraints()
-                            : null,
-                        suffixIcon: widget.isPass
-                            ? IconButton(
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(
-                                  _obscureText
-                                      ? LucideIcons.eye
-                                      : LucideIcons.eyeOff,
-                                  color: context.secondary,
-                                  size: kMediumFont,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _obscureText = !_obscureText;
-                                  });
-                                },
-                              )
-                            : widget.decoration.suffixIcon,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: effectiveBg,
+                  borderRadius: BorderRadius.circular(kSmallBorderRadius),
+                ),
+                child: Row(
+                  crossAxisAlignment: multiLines
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.center,
+                  children: [
+                    if (widget.withButton != null) _buildButton(context),
+                    Expanded(
+                      child: TextField(
+                        controller: widget.controller,
+                        obscureText: _obscureText,
+                        maxLength: widget.maxLength,
+                        maxLines: _obscureText ? 1 : widget.maxLines,
+                        textAlign: widget.textAlign,
+                        enabled: !widget.desabled,
+                        onTap: widget.onTap,
+                        focusNode: widget.focusNode,
+                        autofillHints: widget.autofillHints,
+                        keyboardType: multiLines
+                            ? TextInputType.multiline
+                            : widget.keyType,
+                        onSubmitted: (value) {
+                          widget.onSubmite?.call();
+                          widget.onSubmitted?.call(widget.controller.text);
+                        },
+                        onChanged: (value) {
+                          state.didChange(value);
+                          widget.onChanged?.call(value);
+                        },
+                        contentInsertionConfiguration:
+                            widget.contentInsertionConfiguration,
+                        decoration: widget.decoration.copyWith(
+                          filled: false,
+                          fillColor: Colors.transparent,
+                          errorText: null,
+                          errorStyle: const TextStyle(height: 0, fontSize: 0),
+                          suffixIconConstraints: widget.isPass
+                              ? const BoxConstraints()
+                              : null,
+                          suffixIcon: widget.isPass
+                              ? IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(
+                                    _obscureText
+                                        ? LucideIcons.eye
+                                        : LucideIcons.eyeOff,
+                                    color: context.secondary,
+                                    size: kMediumFont,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscureText = !_obscureText;
+                                    });
+                                  },
+                                )
+                              : widget.decoration.suffixIcon,
+                        ),
                       ),
                     ),
-                  ),
-                  if (widget.actionButtons?.isNotEmpty ?? false)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: widget.actionButtons!,
-                    ),
-                ],
+                    if (widget.actionButtons?.isNotEmpty ?? false)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: widget.actionButtons!,
+                      ),
+                  ],
+                ),
               ),
             ),
             if (state.hasError)
