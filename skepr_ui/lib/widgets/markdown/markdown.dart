@@ -52,32 +52,32 @@ class SkeprMarkdown extends StatefulWidget {
   }
 
   static String normalizeNewlines(String text) {
-    if (!text.contains(r'\n')) return text;
+    if (!text.contains(r"\n")) return text;
 
-    final real = '\n'.allMatches(text).length;
-    final literal = r'\n'.allMatches(text).length;
+    final real = "\n".allMatches(text).length;
+    final literal = r"\n".allMatches(text).length;
     if (literal < real * 1.5) return text;
 
     final protected = <String>[];
     var work = text;
 
-    work = work.replaceAllMapped(RegExp(r'```[\s\S]*?```'), (m) {
+    work = work.replaceAllMapped(RegExp(r"```[\s\S]*?```"), (m) {
       protected.add(m.group(0)!);
-      return '\x00CB${protected.length - 1}\x00';
+      return "\x00CB${protected.length - 1}\x00";
     });
 
-    work = work.replaceAllMapped(RegExp(r'`[^`\n]+`'), (m) {
+    work = work.replaceAllMapped(RegExp(r"`[^`\n]+`"), (m) {
       protected.add(m.group(0)!);
-      return '\x00IC${protected.length - 1}\x00';
+      return "\x00IC${protected.length - 1}\x00";
     });
 
     work = work
-        .replaceAll(r'\r\n', '\n')
-        .replaceAll(r'\n', '\n')
-        .replaceAll(r'\t', '\t');
+        .replaceAll(r"\r\n", "\n")
+        .replaceAll(r"\n", "\n")
+        .replaceAll(r"\t", "\t");
 
     work = work.replaceAllMapped(
-      RegExp(r'\x00(CB|IC)(\d+)\x00'),
+      RegExp(r"\x00(CB|IC)(\d+)\x00"),
       (m) => protected[int.parse(m.group(2)!)],
     );
 
@@ -509,15 +509,15 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
 class _FastInlineMathSyntax extends md.InlineSyntax {
   _FastInlineMathSyntax()
     : super(
-        r'\$(?!\$)(.+?)(?<!\\)\$(?!\$)',
+        r"\$(?!\$)(.+?)(?<!\\)\$(?!\$)",
         startCharacter: 36, // $
       );
 
   @override
   bool onMatch(md.InlineParser parser, Match match) {
-    final content = match.group(1)?.trim() ?? '';
+    final content = match.group(1)?.trim() ?? "";
     if (content.isEmpty) return false;
-    parser.addNode(md.Element.text('inline-latex', content));
+    parser.addNode(md.Element.text("inline-latex", content));
     return true;
   }
 }
@@ -525,15 +525,15 @@ class _FastInlineMathSyntax extends md.InlineSyntax {
 class _FastInlineMathParenSyntax extends md.InlineSyntax {
   _FastInlineMathParenSyntax()
     : super(
-        r'\\\((.+?)\\\)',
+        r"\\\((.+?)\\\)",
         startCharacter: 92, // \
       );
 
   @override
   bool onMatch(md.InlineParser parser, Match match) {
-    final content = match.group(1)?.trim() ?? '';
+    final content = match.group(1)?.trim() ?? "";
     if (content.isEmpty) return false;
-    parser.addNode(md.Element.text('inline-latex', content));
+    parser.addNode(md.Element.text("inline-latex", content));
     return true;
   }
 }
@@ -544,17 +544,17 @@ class _FastInlineMathParenSyntax extends md.InlineSyntax {
 
 class _FastBlockMathSyntax extends md.BlockSyntax {
   @override
-  RegExp get pattern => RegExp(r'^\s*(?:\$\$|\\\[)');
+  RegExp get pattern => RegExp(r"^\s*(?:\$\$|\\\[)");
 
   @override
   md.Node? parse(md.BlockParser parser) {
     final line = parser.current.content;
     final trimmed = line.trimLeft();
-    final isDollar = trimmed.startsWith(r'$$');
-    final isBracket = trimmed.startsWith(r'\[');
+    final isDollar = trimmed.startsWith(r"$$");
+    final isBracket = trimmed.startsWith(r"\[");
     if (!isDollar && !isBracket) return null;
 
-    final closer = isDollar ? r'$$' : r'\]';
+    final closer = isDollar ? r"$$" : r"\]";
     final buffer = StringBuffer();
 
     // لو المعادلة في سطر واحد (مثال: $$ x = 2 $$)
@@ -563,7 +563,7 @@ class _FastBlockMathSyntax extends md.BlockSyntax {
       if (endIdx != -1) {
         final content = trimmed.substring(2, endIdx).trim();
         parser.advance();
-        return md.Element.text('display-latex', content);
+        return md.Element.text("display-latex", content);
       }
     }
 
@@ -575,18 +575,18 @@ class _FastBlockMathSyntax extends md.BlockSyntax {
       final current = parser.current.content;
       final endIdx = current.indexOf(closer);
       if (endIdx != -1) {
-        buffer.write('\n');
+        buffer.write("\n");
         buffer.write(current.substring(0, endIdx));
         parser.advance();
         break;
       }
-      buffer.write('\n');
+      buffer.write("\n");
       buffer.write(current);
       parser.advance();
     }
 
     final content = buffer.toString().trim();
-    return md.Element.text('display-latex', content);
+    return md.Element.text("display-latex", content);
   }
 }
 
@@ -595,24 +595,24 @@ class _FastBlockMathSyntax extends md.BlockSyntax {
 // ==========================================
 
 final RegExp _arabicChar = RegExp(
-  r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]',
+  r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]",
 );
 
 // تتابع حروف عربية (مع مسافات وعلامات ترقيم عربية بينها)
 final RegExp _arabicRun = RegExp(
-  r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+'
-  r'(?:[ \u00A0\u060C\u061B\u061F]+[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*',
+  r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+"
+  r"(?:[ \u00A0\u060C\u061B\u061F]+[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*",
 );
 
 // \text{عربي} -> عربي (عشان يتعرض كنص عادي)
 final RegExp _textWrapped = RegExp(
-  r'\\(?:text|mbox|textbf|textit|mathrm)\{([^{}]*[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF][^{}]*)\}',
+  r"\\(?:text|mbox|textbf|textit|mathrm)\{([^{}]*[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF][^{}]*)\}",
 );
 
 // أجزاء اللاتكس الحقيقية بس: \frac{a}{b} , \pi , x^2 , a_{n}
 final RegExp _mathAtom = RegExp(
-  r'(?:\\[a-zA-Z]+(?:\{[^{}]*\})*|[A-Za-z0-9]+[\^_](?:\{[^{}]*\}|[A-Za-z0-9]))'
-  r'(?:[\^_](?:\{[^{}]*\}|[A-Za-z0-9]))*',
+  r"(?:\\[a-zA-Z]+(?:\{[^{}]*\})*|[A-Za-z0-9]+[\^_](?:\{[^{}]*\}|[A-Za-z0-9]))"
+  r"(?:[\^_](?:\{[^{}]*\}|[A-Za-z0-9]))*",
 );
 
 class _TexPart {
@@ -635,7 +635,7 @@ List<_TexPart> _splitTex(String input) {
     // أي عربي جوه الأقواس بيتلف بـ \text{}
     final atom = m
         .group(0)!
-        .replaceAllMapped(_arabicRun, (a) => '\\text{${a.group(0)}}');
+        .replaceAllMapped(_arabicRun, (a) => "\\text{${a.group(0)}}");
     parts.add(_TexPart(atom, true));
     last = m.end;
   }
@@ -660,7 +660,7 @@ Widget _buildMixedMath({
       t,
       mathStyle: display ? MathStyle.display : MathStyle.text,
       textStyle: textStyle,
-      settings: TexParserSettings(strict: Strict.ignore),
+      settings: const TexParserSettings(strict: Strict.ignore),
       onErrorFallback: (_) =>
           Text(t, style: const TextStyle(color: Colors.red)),
     ),

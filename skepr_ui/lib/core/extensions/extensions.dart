@@ -37,11 +37,11 @@ extension TimeExtension on String {
   }
 
   DateTime timeFromHours([DateTime? date]) {
-    if (this == null || this!.isEmpty || this == "null") {
+    if (isEmpty || this == "null") {
       return DateTime(2024, 1, 1);
     }
 
-    final time = this!.split(":");
+    final time = split(":");
     if (time.length < 2) return DateTime(2024, 1, 1);
 
     final hour = int.tryParse(time[0]) ?? 0;

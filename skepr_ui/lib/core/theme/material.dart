@@ -79,7 +79,7 @@ class MyMaterial extends StatelessWidget {
 
   Widget _buildSolid(BuildContext context) {
     final Color baseColor =
-        bg ?? ((whiteBG) ? context.foreground : context.background);
+        bg ?? (whiteBG ? context.foreground : context.background);
 
     return Container(
       padding: padding,

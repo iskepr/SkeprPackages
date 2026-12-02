@@ -1,4 +1,5 @@
 import "dart:math" as math;
+
 import "package:flutter/material.dart";
 import "package:flutter/rendering.dart";
 import "package:skepr_ui/skepr_ui.dart";
@@ -159,11 +160,7 @@ class _HeaderBar
 
 class _RenderHeaderBar extends RenderBox
     with SlottedContainerRenderObjectMixin<_HeaderSlot, RenderBox> {
-  _RenderHeaderBar({
-    required double spacing,
-    required TextDirection textDirection,
-  }) : _spacing = spacing,
-       _textDirection = textDirection;
+  _RenderHeaderBar({required this._spacing, required this._textDirection});
 
   double _spacing;
   double get spacing => _spacing;

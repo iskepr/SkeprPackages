@@ -147,7 +147,7 @@ class _SectionState<T> extends State<Section<T>> {
       });
     }
 
-    _rebuildFilterOptions();
+    _rebuildFilterOptions(applyInitialDefaults: true);
   }
 
   @override
@@ -204,7 +204,7 @@ class _SectionState<T> extends State<Section<T>> {
     }
   }
 
-  void _rebuildFilterOptions() {
+  void _rebuildFilterOptions({bool applyInitialDefaults = false}) {
     filterOptions = widget.filterOptions.isNotEmpty
         ? [
             SectionFilterEntity(
@@ -217,24 +217,32 @@ class _SectionState<T> extends State<Section<T>> {
         : [];
 
     if (filterOptions.isEmpty) {
-      selectedFilters = [0];
+      selectedFilters = [];
       toggledStates.clear();
       return;
     }
 
-    selectedFilters.removeWhere((i) => i < 0 || i >= filterOptions.length);
+    if (applyInitialDefaults) {
+      selectedFilters = [];
+      toggledStates.clear();
 
-    if (selectedFilters.isEmpty ||
-        (selectedFilters.length == 1 && selectedFilters.first == 0)) {
-      selectedFilters = [0];
+      for (int i = 1; i < filterOptions.length; i++) {
+        final filter = filterOptions[i];
+        if (filter.isDefault) {
+          selectedFilters.add(i);
+          toggledStates[i] = filter.defaultToggled;
+        }
+      }
     } else {
-      selectedFilters.remove(0);
-      if (selectedFilters.isEmpty) selectedFilters.add(0);
+      selectedFilters.removeWhere((i) => i < 0 || i >= filterOptions.length);
     }
 
+    selectedFilters.removeWhere((i) => i == 0);
+    if (selectedFilters.isEmpty) selectedFilters = [0];
+
     toggledStates.removeWhere(
-      (key, value) =>
-          key < 0 ||
+      (key, _) =>
+          key <= 0 ||
           key >= filterOptions.length ||
           !selectedFilters.contains(key),
     );

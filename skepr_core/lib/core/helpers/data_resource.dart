@@ -191,7 +191,7 @@ class DataResource<T> {
     required T item,
     dynamic Function(T item)? getId,
     bool insertIfNotFound = true,
-  }) async {
+  }) {
     return updateCache<T>(
       cacheKey: cacheKey,
       subKey: subKey,

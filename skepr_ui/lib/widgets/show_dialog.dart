@@ -11,7 +11,7 @@ Future<T?> showCustomDialog<T>({
   bool closeOnConfirm = true,
   Widget? child,
   bool easyClose = true,
-}) async {
+}) {
   Future<T?> open(BuildContext ctx) {
     return showGeneralDialog<T>(
       context: ctx,

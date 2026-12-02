@@ -109,10 +109,7 @@ class _TextIconState extends State<TextIcon> {
             layoutBuilder: (currentChild, previousChildren) => Stack(
               alignment: AlignmentDirectional.centerStart,
               clipBehavior: Clip.none,
-              children: [
-                ...previousChildren,
-                if (currentChild != null) currentChild,
-              ],
+              children: [...previousChildren, ?currentChild],
             ),
             transitionBuilder: (child, animation) {
               return SizeTransition(

@@ -8,6 +8,19 @@ export "package:skepr_ui/widgets/nav_bar/nav_bar.dart";
 export "package:skepr_ui/widgets/nav_bar/nav_bar_entity.dart";
 export "package:skepr_ui/widgets/nav_bar/pull_refresh_wrapper.dart";
 
+class NavPageLayout {
+  const NavPageLayout({
+    this.isScrollable = true,
+    this.overlapHeader = false,
+    this.withMyLink = true,
+    this.pullToRefresh = true,
+    this.padding,
+  });
+
+  final bool isScrollable, overlapHeader, withMyLink, pullToRefresh;
+  final EdgeInsets? padding;
+}
+
 class NavPage extends StatelessWidget {
   const NavPage({
     super.key,
@@ -22,6 +35,7 @@ class NavPage extends StatelessWidget {
     this.withMyLink = true,
     this.onRefresh,
     this.padding,
+    this.layoutBuilder,
   });
 
   final Widget header;
@@ -33,8 +47,20 @@ class NavPage extends StatelessWidget {
   final bool withMyLink;
   final EdgeInsets? padding;
   final Future<void> Function()? onRefresh;
+  final NavPageLayout Function(int index)? layoutBuilder;
 
   bool get enableRefresh => onRefresh != null;
+
+  NavPageLayout _layoutFor(int index) {
+    return layoutBuilder?.call(index) ??
+        NavPageLayout(
+          isScrollable: isScrollable,
+          overlapHeader: overlapHeader,
+          withMyLink: withMyLink,
+          pullToRefresh: enableRefresh,
+          padding: padding,
+        );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,15 +72,16 @@ class NavPage extends StatelessWidget {
             controller: pageController,
             onPageChanged: onPageChanged,
             itemCount: pages!.length,
-            itemBuilder: (context, index) => _buildScrollablePage(
-              _buildContent(pages![index], totalTopPadding),
-              totalTopPadding,
-            ),
+            itemBuilder: (context, index) {
+              final layout = _layoutFor(index);
+              return _buildScrollablePage(
+                _buildContent(pages![index], totalTopPadding, layout),
+                totalTopPadding,
+                layout,
+              );
+            },
           )
-        : _buildScrollablePage(
-            _buildContent(child!, totalTopPadding),
-            totalTopPadding,
-          );
+        : _buildSinglePage(totalTopPadding);
 
     return Stack(
       children: [
@@ -64,26 +91,33 @@ class NavPage extends StatelessWidget {
     );
   }
 
-  Widget _buildScrollablePage(Widget pageContent, double totalTopPadding) {
-    if (!isScrollable) {
-      if (!enableRefresh || reverse) return pageContent;
+  Widget _buildSinglePage(double totalTopPadding) {
+    final layout = _layoutFor(0);
+    return _buildScrollablePage(
+      _buildContent(child!, totalTopPadding, layout),
+      totalTopPadding,
+      layout,
+    );
+  }
+
+  Widget _buildScrollablePage(
+    Widget pageContent,
+    double totalTopPadding,
+    NavPageLayout layout,
+  ) {
+    final bool canRefresh = enableRefresh && layout.pullToRefresh;
+
+    if (!layout.isScrollable) {
+      if (!canRefresh || reverse) return pageContent;
 
       return PullRefreshWrapper(
         topOffset: totalTopPadding,
         onRefresh: onRefresh!,
-        builder: (controller) => CustomScrollView(
-          controller: controller,
-          physics: const ClampingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          slivers: [
-            SliverFillRemaining(hasScrollBody: false, child: pageContent),
-          ],
-        ),
+        builder: (_) => SizedBox.expand(child: pageContent),
       );
     }
 
-    if (!enableRefresh || reverse) {
+    if (!canRefresh || reverse) {
       return SingleChildScrollView(
         reverse: reverse,
         padding: EdgeInsets.only(top: totalTopPadding),
@@ -105,8 +139,8 @@ class NavPage extends StatelessWidget {
     );
   }
 
-  Widget _buildFooter() {
-    if (!withMyLink) return const SizedBox.shrink();
+  Widget _buildFooter(bool showLink) {
+    if (!showLink) return const SizedBox.shrink();
     return Column(
       children: [
         TextButton(
@@ -125,17 +159,27 @@ class NavPage extends StatelessWidget {
     );
   }
 
-  Widget _buildContent(Widget content, double topPadding) {
-    return Padding(
+  Widget _buildContent(
+    Widget content,
+    double topPadding,
+    NavPageLayout layout,
+  ) {
+    final paddedContent = Padding(
       padding:
-          padding ?? const EdgeInsets.symmetric(horizontal: kDefaultPadding),
+          layout.padding ??
+          const EdgeInsets.symmetric(horizontal: kDefaultPadding),
       child: Column(
         children: [
-          if (!isScrollable && !overlapHeader) SizedBox(height: topPadding),
-          isScrollable ? content : Expanded(child: content),
-          _buildFooter(),
+          if (!layout.isScrollable && !layout.overlapHeader)
+            SizedBox(height: topPadding),
+          layout.isScrollable ? content : Expanded(child: content),
+          _buildFooter(layout.withMyLink),
         ],
       ),
     );
+
+    return layout.isScrollable
+        ? paddedContent
+        : SizedBox.expand(child: paddedContent);
   }
 }

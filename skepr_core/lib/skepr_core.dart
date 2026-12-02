@@ -3,13 +3,11 @@ import "package:flutter/widgets.dart";
 export "core/helpers/data_resource.dart";
 export "core/helpers/env_helper.dart";
 export "core/helpers/hive_helper.dart";
-
 // services
 export "core/services/database_client.dart";
 export "core/services/device_service.dart";
-export "core/services/supabase_service.dart";
 export "core/services/sound_helper.dart";
-
+export "core/services/supabase_service.dart";
 // utils
 export "core/utils/check_internet.dart";
 

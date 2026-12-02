@@ -181,7 +181,7 @@ class SupabaseService extends DatabaseClient {
       if (userMessage != null) showMessage(userMessage, isError: false);
       onSuccess?.call(result);
       return result;
-    } catch (e, t) {
+    } catch (e) {
       if (silentException) rethrow;
       if (onError != null) return onError(e);
       rethrow;
@@ -343,19 +343,6 @@ class SupabaseService extends DatabaseClient {
   );
 
   // ── CRUD ─────────────────────────────────────────────────────────────────
-
-  /// Shapes the raw PostgREST payload into what the caller expects:
-  /// `null` when no `select` was requested, the map when `single`, otherwise
-  /// a `List<T>`.
-  dynamic _shape<T>(
-    dynamic res, {
-    required bool hasSelect,
-    required bool single,
-  }) {
-    if (!hasSelect) return null;
-    if (single) return res;
-    return List<T>.from(res);
-  }
 
   @override
   Future<dynamic> insert<T>(

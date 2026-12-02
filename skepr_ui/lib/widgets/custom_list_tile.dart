@@ -151,7 +151,7 @@ class CustomListTile extends StatelessWidget {
                             ? const Alignment(-1.0, -0.3)
                             : const Alignment(1.0, -0.3),
                         child: Padding(
-                          padding: EdgeInsetsDirectional.only(
+                          padding: const EdgeInsetsDirectional.only(
                             end: kDefaultPadding,
                           ),
                           child: buildWidget(
@@ -171,7 +171,9 @@ class CustomListTile extends StatelessWidget {
 
               if (hasSubContent)
                 Padding(
-                  padding: EdgeInsetsDirectional.only(top: kMediumPadding),
+                  padding: const EdgeInsetsDirectional.only(
+                    top: kMediumPadding,
+                  ),
                   child: buildWidget(
                     subContent,
                     TextStyle(fontSize: kMediumFont * size, color: color),

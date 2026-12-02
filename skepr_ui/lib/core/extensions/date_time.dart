@@ -53,8 +53,7 @@ extension DateTimeFormat on DateTime {
   }
 
   String get timeAgo {
-    if (this == null) return "";
-    final date = this!;
+    final date = this;
     final now = DateTime.now();
     final diff = now.difference(date);
 

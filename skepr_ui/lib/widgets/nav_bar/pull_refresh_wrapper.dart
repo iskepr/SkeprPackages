@@ -2,7 +2,7 @@ import "dart:math" as math;
 
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
-import 'package:skepr_ui/widgets/loading.dart';
+import "package:skepr_ui/widgets/loading.dart";
 
 class PullRefreshWrapper extends StatefulWidget {
   const PullRefreshWrapper({
@@ -147,7 +147,7 @@ class _PullRefreshWrapperState extends State<PullRefreshWrapper>
 
   @override
   Widget build(BuildContext context) {
-    final progress = (_pullOffset / _triggerOffset).clamp(0.0, 1.0);
+    // final progress = (_pullOffset / _triggerOffset).clamp(0.0, 1.0);
 
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
@@ -164,7 +164,7 @@ class _PullRefreshWrapperState extends State<PullRefreshWrapper>
                 top: widget.topOffset + (_pullOffset - 26) / 2,
                 left: 0,
                 right: 0,
-                child: IgnorePointer(child: Center(child: Loading())),
+                child: const IgnorePointer(child: Center(child: Loading())),
               ),
           ],
         ),

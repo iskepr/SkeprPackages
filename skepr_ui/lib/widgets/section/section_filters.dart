@@ -98,6 +98,8 @@ class SectionFilterEntity<T> {
   final String? group;
   final bool Function(T item)? condition;
   final bool Function(T item)? toggleCondition;
+  final bool isDefault;
+  final bool defaultToggled;
 
   SectionFilterEntity({
     required this.title,
@@ -107,5 +109,11 @@ class SectionFilterEntity<T> {
     this.group,
     this.condition,
     this.toggleCondition,
+    this.isDefault = false,
+    this.defaultToggled = false,
   });
+
+  @override
+  String toString() =>
+      "SectionFilterEntity(title: $title, icon: $icon, toggleTitle: $toggleTitle, toggleIcon: $toggleIcon, group: $group, isDefault: $isDefault, defaultToggled: $defaultToggled)";
 }
