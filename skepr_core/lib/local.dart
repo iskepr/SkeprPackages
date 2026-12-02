@@ -13,9 +13,6 @@ void showError(
   String? userMessage,
   StackTrace? stackTrace,
 }) {
-  debugPrint("error Stack show error");
-  debugPrintStack(stackTrace: StackTrace.current, maxFrames: 4);
-  debugPrint("--------------------------------------");
   return SkeprCore.showError?.call(
     err,
     title,

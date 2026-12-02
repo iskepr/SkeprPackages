@@ -1,4 +1,5 @@
 import "dart:async";
+
 import "package:flutter/material.dart";
 import "package:skepr_ui/skepr_ui.dart";
 
@@ -26,10 +27,6 @@ void showMessage(
           : MessageType.info);
 
   debugPrint("${resolved.name}: $msg ${DateTime.now()}");
-  if (!StackTrace.current.toString().contains("error_handle")) {
-    debugPrintStack(stackTrace: StackTrace.current, maxFrames: 4);
-  }
-
   _debounceTimer?.cancel();
 
   _debounceTimer = Timer(const Duration(milliseconds: 50), () {
