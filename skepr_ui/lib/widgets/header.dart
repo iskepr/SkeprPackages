@@ -12,6 +12,7 @@ class Header extends StatelessWidget {
     this.center,
     this.withBackButton,
     this.end,
+    this.bottom,
     this.bg,
   }) : assert(
          title is String || title is Widget,
@@ -21,6 +22,7 @@ class Header extends StatelessWidget {
   final List<Widget>? start;
   final Object title;
   final Widget? center;
+  final Widget? bottom;
   final List<Widget>? end;
   final bool? withBackButton;
   final Color? bg;
@@ -102,11 +104,19 @@ class Header extends StatelessWidget {
       ),
       child: SafeArea(
         bottom: false,
-        child: _HeaderBar(
-          leading: leftSide,
-          middle: middle,
-          trailing: rightSide,
-          spacing: kSmallPadding,
+        child: Column(
+          children: [
+            _HeaderBar(
+              leading: leftSide,
+              middle: middle,
+              trailing: rightSide,
+              spacing: kSmallPadding,
+            ),
+            if (bottom != null) ...[
+              const SizedBox(height: kSmallPadding),
+              bottom!,
+            ],
+          ],
         ),
       ),
     );
