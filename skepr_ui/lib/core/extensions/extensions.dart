@@ -53,12 +53,12 @@ extension TimeExtension on String {
 }
 
 extension NavigationHelpers on BuildContext {
-  Future<void> close() async {
+  Future<void> close<T>([T? result]) async {
     if (!mounted) return;
 
     final navigator = Navigator.maybeOf(this);
     if (navigator != null && navigator.canPop()) {
-      await navigator.maybePop();
+      await navigator.maybePop(result);
     }
   }
 }
