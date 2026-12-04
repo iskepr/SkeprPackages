@@ -139,6 +139,9 @@ class _SelectInputState extends State<SelectInput> {
                 ),
               ),
               itemBuilder: (c, item, index) => CustomListTile(
+                leading: item.icon != null
+                    ? Icon(item.icon, color: context.primary, size: kLargeFont)
+                    : null,
                 title: item.name,
                 subtitle: item.description,
                 trailing: item.value.toString() == _selectedValue
