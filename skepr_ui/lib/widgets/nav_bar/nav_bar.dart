@@ -1,9 +1,11 @@
+import "dart:async";
+
 import "package:flutter/material.dart";
 import "package:skepr_ui/skepr_ui.dart";
 import "package:skepr_ui/widgets/nav_bar/nav_bar_button.dart";
 import "package:skepr_ui/widgets/nav_bar/nav_bar_entity.dart";
 
-class NavBar extends StatelessWidget {
+class NavBar extends StatefulWidget {
   const NavBar({
     super.key,
     required this.currentIndex,
@@ -18,20 +20,70 @@ class NavBar extends StatelessWidget {
   final bool hasRightAction;
 
   @override
-  Widget build(BuildContext context) {
-    final rightEntity = hasRightAction ? items.first : null;
-    final leftItems = hasRightAction ? items.sublist(1) : items;
+  State<NavBar> createState() => _NavBarState();
+}
 
-    void handleTap(NavBarEntity entity, int index) {
-      if (entity.widget != null) {
-        onPageChanged(index);
-        SkeprMaterial.onScreenTracked?.call(
-          entity.widget.runtimeType.toString(),
-        );
-      } else {
-        entity.onPressed?.call();
-      }
+class _NavBarState extends State<NavBar> {
+  Timer? _trackTimer;
+  int? _lastTrackedIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _notifyTracked(widget.currentIndex, immediate: true);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant NavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      _notifyTracked(widget.currentIndex);
     }
+  }
+
+  void _notifyTracked(int index, {bool immediate = false}) {
+    if (index < 0 || index >= widget.items.length) return;
+    final entity = widget.items[index];
+    if (entity.widget == null) return;
+
+    void send() {
+      if (!mounted || _lastTrackedIndex == index) return;
+      _lastTrackedIndex = index;
+      SkeprMaterial.onScreenTracked?.call(
+        entity.widget!.runtimeType.toString(),
+      );
+    }
+
+    _trackTimer?.cancel();
+    if (immediate) {
+      send();
+    } else {
+      _trackTimer = Timer(const Duration(milliseconds: 250), send);
+    }
+  }
+
+  void handleTap(NavBarEntity entity, int index) {
+    if (entity.widget != null) {
+      widget.onPageChanged(index);
+    } else {
+      entity.onPressed?.call();
+    }
+  }
+
+  @override
+  void dispose() {
+    _trackTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rightEntity = widget.hasRightAction ? widget.items.first : null;
+    final leftItems = widget.hasRightAction
+        ? widget.items.sublist(1)
+        : widget.items;
 
     return Container(
       decoration: BoxDecoration(
@@ -47,7 +99,7 @@ class NavBar extends StatelessWidget {
         bottom: kDefaultPadding,
       ),
       child: Row(
-        mainAxisAlignment: hasRightAction
+        mainAxisAlignment: widget.hasRightAction
             ? MainAxisAlignment.spaceBetween
             : MainAxisAlignment.center,
         children: [
@@ -58,7 +110,7 @@ class NavBar extends StatelessWidget {
               child: BarButton(
                 icon: rightEntity.icon,
                 buttonsLength: 1,
-                isActive: rightEntity.isWidget && currentIndex == 0,
+                isActive: rightEntity.isWidget && widget.currentIndex == 0,
                 onPressed: () => handleTap(rightEntity, 0),
               ),
             ),
@@ -68,11 +120,11 @@ class NavBar extends StatelessWidget {
             height: 65,
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: hasRightAction
+              mainAxisAlignment: widget.hasRightAction
                   ? MainAxisAlignment.start
                   : MainAxisAlignment.spaceAround,
               children: leftItems.asMap().entries.map((entry) {
-                final int actualIndex = hasRightAction
+                final int actualIndex = widget.hasRightAction
                     ? entry.key + 1
                     : entry.key;
                 final entity = entry.value;
@@ -82,7 +134,8 @@ class NavBar extends StatelessWidget {
                   title: entity.title,
                   color: entity.color,
                   buttonsLength: leftItems.length,
-                  isActive: entity.isWidget && currentIndex == actualIndex,
+                  isActive:
+                      entity.isWidget && widget.currentIndex == actualIndex,
                   onPressed: () => handleTap(entity, actualIndex),
                 );
               }).toList(),
