@@ -69,6 +69,11 @@ extension DateTimeFormat on DateTime {
   }
 }
 
+bool isDifferentLocalDay(DateTime? a, DateTime? b) {
+  if (a == null || b == null) return false;
+  return a.year != b.year || a.month != b.month || a.day != b.day;
+}
+
 extension FormateTimeDuration on Duration {
   // ساعة ودقيقتان
   String get formatDurationText {

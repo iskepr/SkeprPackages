@@ -85,63 +85,69 @@ class _NavBarState extends State<NavBar> {
         ? widget.items.sublist(1)
         : widget.items;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [context.background, context.background.withValues(alpha: 0)],
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              context.background,
+              context.background.withValues(alpha: 0),
+            ],
+          ),
         ),
-      ),
-      padding: const EdgeInsets.only(
-        right: kLargePadding,
-        left: kLargePadding,
-        bottom: kDefaultPadding,
-      ),
-      child: Row(
-        mainAxisAlignment: widget.hasRightAction
-            ? MainAxisAlignment.spaceBetween
-            : MainAxisAlignment.center,
-        children: [
-          if (rightEntity != null)
+        padding: const EdgeInsets.only(
+          right: kLargePadding,
+          left: kLargePadding,
+          bottom: kDefaultPadding,
+        ),
+        child: Row(
+          mainAxisAlignment: widget.hasRightAction
+              ? MainAxisAlignment.spaceBetween
+              : MainAxisAlignment.center,
+          children: [
+            if (rightEntity != null)
+              MyMaterial(
+                width: kDefaultPadding * 3.2,
+                height: kDefaultPadding * 3.2,
+                child: BarButton(
+                  icon: rightEntity.icon,
+                  buttonsLength: 1,
+                  isActive: rightEntity.isWidget && widget.currentIndex == 0,
+                  onPressed: () => handleTap(rightEntity, 0),
+                ),
+              ),
+
             MyMaterial(
-              width: kDefaultPadding * 3.2,
-              height: kDefaultPadding * 3.2,
-              child: BarButton(
-                icon: rightEntity.icon,
-                buttonsLength: 1,
-                isActive: rightEntity.isWidget && widget.currentIndex == 0,
-                onPressed: () => handleTap(rightEntity, 0),
+              padding: const EdgeInsets.symmetric(horizontal: kMediumPadding),
+              height: 65,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: widget.hasRightAction
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.spaceAround,
+                children: leftItems.asMap().entries.map((entry) {
+                  final int actualIndex = widget.hasRightAction
+                      ? entry.key + 1
+                      : entry.key;
+                  final entity = entry.value;
+
+                  return BarButton(
+                    icon: entity.icon,
+                    title: entity.title,
+                    color: entity.color,
+                    buttonsLength: leftItems.length,
+                    isActive:
+                        entity.isWidget && widget.currentIndex == actualIndex,
+                    onPressed: () => handleTap(entity, actualIndex),
+                  );
+                }).toList(),
               ),
             ),
-
-          MyMaterial(
-            padding: const EdgeInsets.symmetric(horizontal: kMediumPadding),
-            height: 65,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: widget.hasRightAction
-                  ? MainAxisAlignment.start
-                  : MainAxisAlignment.spaceAround,
-              children: leftItems.asMap().entries.map((entry) {
-                final int actualIndex = widget.hasRightAction
-                    ? entry.key + 1
-                    : entry.key;
-                final entity = entry.value;
-
-                return BarButton(
-                  icon: entity.icon,
-                  title: entity.title,
-                  color: entity.color,
-                  buttonsLength: leftItems.length,
-                  isActive:
-                      entity.isWidget && widget.currentIndex == actualIndex,
-                  onPressed: () => handleTap(entity, actualIndex),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

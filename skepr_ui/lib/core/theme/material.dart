@@ -52,7 +52,7 @@ class MyMaterial extends StatelessWidget {
 
   final Widget child;
   final EdgeInsetsGeometry? padding, margin;
-  final BorderRadius borderRadius;
+  final BorderRadiusGeometry borderRadius;
   final double blurStrength;
   final double? height;
   final double? width;

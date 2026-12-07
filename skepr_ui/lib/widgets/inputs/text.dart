@@ -101,7 +101,11 @@ class _TextFState extends State<TextF> {
                       ? CrossAxisAlignment.end
                       : CrossAxisAlignment.center,
                   children: [
-                    if (widget.withButton != null) _buildButton(context),
+                    if (widget.withButton != null)
+                      Padding(
+                        padding: const EdgeInsets.all(kSmallPadding / 2),
+                        child: _buildButton(context),
+                      ),
                     Expanded(
                       child: TextField(
                         controller: widget.controller,
@@ -127,6 +131,11 @@ class _TextFState extends State<TextF> {
                         contentInsertionConfiguration:
                             widget.contentInsertionConfiguration,
                         decoration: widget.decoration.copyWith(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: kSmallPadding,
+                            vertical: kMediumPadding,
+                          ),
                           filled: false,
                           fillColor: Colors.transparent,
                           errorText: null,
@@ -155,9 +164,12 @@ class _TextFState extends State<TextF> {
                       ),
                     ),
                     if (widget.actionButtons?.isNotEmpty ?? false)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: widget.actionButtons!,
+                      Padding(
+                        padding: const EdgeInsets.all(kSmallPadding / 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: widget.actionButtons!,
+                        ),
                       ),
                   ],
                 ),
@@ -181,31 +193,25 @@ class _TextFState extends State<TextF> {
   }
 
   Widget _buildButton(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.disableButton
-          ? null
-          : () {
-              widget.onSubmite?.call();
-              widget.onSubmitted?.call(widget.controller.text);
-            },
-      child: Container(
-        margin: widget.disableButton
+    return Material(
+      color: widget.disableButton ? Colors.transparent : context.primary,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: widget.disableButton
             ? null
-            : const EdgeInsets.all(kSmallPadding),
-        padding: widget.disableButton
-            ? const EdgeInsetsDirectional.only(
-                start: kLargePadding - 2,
-                end: kSmallPadding,
-              )
-            : const EdgeInsets.all(kSmallPadding),
-        decoration: BoxDecoration(
-          color: widget.disableButton ? null : context.primary,
-          borderRadius: BorderRadius.circular(kCircleBorderRadius),
-        ),
-        child: Icon(
-          widget.withButton,
-          color: widget.disableButton ? context.secondary : Colors.white,
-          size: widget.disableButton ? kMediumFont : kLargeFont,
+            : () {
+                widget.onSubmite?.call();
+                widget.onSubmitted?.call(widget.controller.text);
+              },
+        child: SizedBox(
+          width: kMediumFont * 2,
+          height: kMediumFont * 2,
+          child: Icon(
+            widget.withButton,
+            color: widget.disableButton ? context.secondary : Colors.white,
+            size: kMediumFont + 2,
+          ),
         ),
       ),
     );
