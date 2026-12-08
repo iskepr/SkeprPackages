@@ -10,7 +10,7 @@ class RadioInput extends StatefulWidget {
     required this.items,
     required this.onChanged,
     this.disabled = false,
-    this.hasBorder = false,
+    this.hasBorder = true,
     this.whiteBG = true,
     this.height = 38,
     this.bg,
