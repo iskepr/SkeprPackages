@@ -112,6 +112,9 @@ class _NavBarState extends State<NavBar> {
               MyMaterial(
                 width: kDefaultPadding * 3.2,
                 height: kDefaultPadding * 3.2,
+                borderRadius: BorderRadiusGeometry.circular(
+                  kCircleBorderRadius,
+                ),
                 child: BarButton(
                   icon: rightEntity.icon,
                   buttonsLength: 1,
@@ -122,6 +125,7 @@ class _NavBarState extends State<NavBar> {
 
             MyMaterial(
               padding: const EdgeInsets.symmetric(horizontal: kMediumPadding),
+              borderRadius: BorderRadiusGeometry.circular(kCircleBorderRadius),
               height: 65,
               child: Row(
                 mainAxisSize: MainAxisSize.min,

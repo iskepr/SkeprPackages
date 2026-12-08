@@ -22,6 +22,7 @@ export "./widgets/section/section.dart";
 export "./widgets/show_dialog.dart";
 export "./widgets/text_icon.dart";
 export "widgets/markdown/markdown.dart";
+export "widgets/date_time_picker.dart";
 
 // constants
 const String kSkeprWebsite = "https://skepr.me";

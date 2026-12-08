@@ -507,7 +507,6 @@ class _SectionState<T> extends State<Section<T>> {
             ),
           MyMaterial(
             width: double.infinity,
-            borderRadius: BorderRadius.circular(kSmallBorderRadius),
             whiteBG: widget.whiteBG,
             hasBorder: widget.hasBorder,
             hasShadow: false,

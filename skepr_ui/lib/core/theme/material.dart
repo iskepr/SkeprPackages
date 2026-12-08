@@ -38,7 +38,7 @@ class MyMaterial extends StatelessWidget {
     this.padding,
     this.margin,
     this.borderRadius = const BorderRadius.all(
-      Radius.circular(kCircleBorderRadius),
+      Radius.circular(kSmallBorderRadius),
     ),
     this.blurStrength = 2,
     this.height,

@@ -86,7 +86,6 @@ class _TextFState extends State<TextF> {
             MyMaterial(
               whiteBG: widget.wBG,
               hasShadow: false,
-              borderRadius: BorderRadius.circular(kSmallBorderRadius),
               hasBorder: widget.hasBorder,
               margin:
                   widget.margin ??
