@@ -66,11 +66,7 @@ abstract class DatabaseClient {
 
   Future<Map<String, dynamic>> function(String name, Map<String, dynamic> body);
 
-  Future<dynamic> rpc(
-    String functionName, {
-    Map<String, dynamic>? params,
-    bool silentException = false,
-  });
+  Future<dynamic> rpc(String functionName, {Map<String, dynamic>? params});
 
   Future<dynamic> insert<T>(
     String tableName, {
@@ -85,7 +81,6 @@ abstract class DatabaseClient {
   Future<dynamic> select<T>(
     String tableName, [
     QueryOptions options = const QueryOptions(),
-    bool silentException = false,
   ]);
 
   Future<dynamic> update(
@@ -105,7 +100,6 @@ abstract class DatabaseClient {
     bool single = false,
     Function(dynamic)? onSuccess,
     String? userMessage,
-    bool silentException = false,
   });
 
   Future<void> delete(

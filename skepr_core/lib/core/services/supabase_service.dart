@@ -171,10 +171,8 @@ class SupabaseService extends DatabaseClient {
   Future<R> _execute<R>({
     required String source,
     required Future<R> Function() action,
-    bool silentException = false,
     String? userMessage,
     void Function(R result)? onSuccess,
-    R Function(Object error)? onError,
   }) async {
     try {
       final result = await _withRetry(action, source: source);
@@ -182,8 +180,6 @@ class SupabaseService extends DatabaseClient {
       onSuccess?.call(result);
       return result;
     } catch (e) {
-      if (silentException) rethrow;
-      if (onError != null) return onError(e);
       rethrow;
     }
   }
@@ -331,16 +327,11 @@ class SupabaseService extends DatabaseClient {
   // ── RPC ──────────────────────────────────────────────────────────────────
 
   @override
-  Future<dynamic> rpc(
-    String functionName, {
-    Map<String, dynamic>? params,
-    bool silentException = false,
-  }) => _execute<dynamic>(
-    source: "rpc_$functionName",
-    silentException: silentException,
-    onError: (_) => null,
-    action: () => _supabase.rpc(functionName, params: params ?? const {}),
-  );
+  Future<dynamic> rpc(String functionName, {Map<String, dynamic>? params}) =>
+      _execute<dynamic>(
+        source: "rpc_$functionName",
+        action: () => _supabase.rpc(functionName, params: params ?? const {}),
+      );
 
   // ── CRUD ─────────────────────────────────────────────────────────────────
 
@@ -381,10 +372,8 @@ class SupabaseService extends DatabaseClient {
     bool single = false,
     Function(dynamic)? onSuccess,
     String? userMessage,
-    bool silentException = false,
   }) => _execute<dynamic>(
     source: "upsert_$tableName",
-    silentException: silentException,
     userMessage: userMessage == null ? null : "تم $userMessage",
     onSuccess: onSuccess == null ? null : (r) => onSuccess(r),
     action: () async {
@@ -405,11 +394,8 @@ class SupabaseService extends DatabaseClient {
   Future<dynamic> select<T>(
     String tableName, [
     QueryOptions options = const QueryOptions(),
-    bool silentException = false,
   ]) => _execute<dynamic>(
     source: "select_$tableName",
-    silentException: silentException,
-    onError: (_) => options.single || options.maybeSingle ? null : <T>[],
     action: () async {
       if (options.countOnly) {
         final res = await _supabase
