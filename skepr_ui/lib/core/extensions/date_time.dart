@@ -1,3 +1,4 @@
+import "package:flutter/material.dart";
 import "package:intl/intl.dart";
 import "package:skepr_ui/skepr_ui.dart";
 
@@ -66,6 +67,18 @@ extension DateTimeFormat on DateTime {
       return "منذ ${diff.inDays} يوم";
     }
     return "${date.year}/${date.month}/${date.day}";
+  }
+}
+
+extension TimeOfDayFormat on TimeOfDay {
+  String timeOnly([bool per = true]) =>
+      DateTime(0, 1, 1, hour, minute).timeOnly(per);
+
+  String get timeOnlyP => timeOnly();
+
+  DateTime get toDateTime {
+    final now = DateTimeHelper.now;
+    return DateTime(now.year, now.month, now.day, hour, minute);
   }
 }
 
