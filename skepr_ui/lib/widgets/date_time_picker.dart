@@ -14,7 +14,7 @@ class PickerWrapper extends StatelessWidget {
     final pickerLocale = appLocale.languageCode == "ar"
         ? const Locale("ar", "UA")
         : appLocale;
-    final bodyStyle = Theme.of(context).textTheme.bodyMedium;
+    final bodyStyle = context.textTheme.bodyMedium;
 
     final pickerStyle = TextStyle(
       fontFamily: bodyStyle?.fontFamily,
