@@ -93,13 +93,10 @@ class _NavBarState extends State<NavBar> {
           colors: [context.background, context.background.withValues(alpha: 0)],
         ),
       ),
-      padding: const EdgeInsets.only(
-        right: kLargePadding,
-        left: kLargePadding,
-        bottom: kDefaultPadding,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: kLargePadding),
       child: SafeArea(
         top: false,
+        minimum: const EdgeInsets.only(bottom: kDefaultPadding),
         child: Row(
           mainAxisAlignment: widget.hasRightAction
               ? MainAxisAlignment.spaceBetween

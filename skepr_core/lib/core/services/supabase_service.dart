@@ -454,7 +454,7 @@ class SupabaseService extends DatabaseClient {
   );
 
   @override
-  Future<void> executeDelete(
+  Future<bool> executeDelete(
     String tableName, {
     required List<QueryFilter> filters,
     required bool isRealDelete,
@@ -473,6 +473,7 @@ class SupabaseService extends DatabaseClient {
         return _applyFilters(base, filters);
       },
     );
+    return true;
   }
 
   // ── Filter application ───────────────────────────────────────────────────

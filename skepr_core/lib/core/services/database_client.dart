@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter/material.dart";
 import "package:skepr_core/local.dart";
 import "package:skepr_core/skepr_core.dart";
@@ -102,7 +104,7 @@ abstract class DatabaseClient {
     String? userMessage,
   });
 
-  Future<void> delete(
+  Future<bool> delete(
     String tableName, {
     required List<QueryFilter> filters,
     BuildContext? context,
@@ -112,34 +114,55 @@ abstract class DatabaseClient {
     bool pop = false,
   }) async {
     if (context == null || title == null) {
-      await executeDelete(
+      return executeDelete(
         tableName,
         filters: filters,
         isRealDelete: isRealDelete,
         onSuccess: onSuccess,
       );
-      return;
     }
 
-    return SkeprCore.showCustomDialog?.call(
+    final showDialogFn = SkeprCore.showCustomDialog;
+    if (showDialogFn == null) return false;
+
+    final completer = Completer<bool>();
+    var confirmed = false;
+
+    showDialogFn(
       title: title,
       subtitle: "هل انت متأكد؟",
+      onDismiss: () {
+        if (!confirmed && !completer.isCompleted) {
+          completer.complete(false);
+        }
+      },
       onConfirm: () async {
-        await executeDelete(
-          tableName,
-          filters: filters,
-          isRealDelete: isRealDelete,
-        );
-        showMessage("تم $title بنجاح", isError: false);
-        if (context.mounted && pop && Navigator.canPop(context)) {
-          Navigator.pop(context);
+        confirmed = true;
+        try {
+          final isDeleted = await executeDelete(
+            tableName,
+            filters: filters,
+            isRealDelete: isRealDelete,
+            onSuccess: onSuccess,
+          );
+          if (isDeleted) {
+            showMessage("تم $title بنجاح", isError: false);
+            if (context.mounted && pop && Navigator.canPop(context)) {
+              Navigator.pop(context);
+            }
+          }
+          if (!completer.isCompleted) completer.complete(isDeleted);
+        } catch (e, s) {
+          if (!completer.isCompleted) completer.completeError(e, s);
         }
       },
     );
+
+    return completer.future;
   }
 
   @protected
-  Future<void> executeDelete(
+  Future<bool> executeDelete(
     String tableName, {
     required List<QueryFilter> filters,
     required bool isRealDelete,

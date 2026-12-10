@@ -165,9 +165,16 @@ class _TextFState extends State<TextF> {
                     if (widget.actionButtons?.isNotEmpty ?? false)
                       Padding(
                         padding: const EdgeInsets.all(kSmallPadding / 2),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: widget.actionButtons!,
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: widget.actionButtons!,
+                          ),
                         ),
                       ),
                   ],
@@ -192,27 +199,64 @@ class _TextFState extends State<TextF> {
   }
 
   Widget _buildButton(BuildContext context) {
-    return Material(
-      color: widget.disableButton ? Colors.transparent : context.primary,
+    return InputIconButton(
+      icon: widget.withButton!,
+      backgroundColor: widget.disableButton
+          ? Colors.transparent
+          : context.primary,
+      iconColor: widget.disableButton ? context.secondary : Colors.white,
+      iconSize: kMediumFont + 2,
+      onTap: widget.disableButton
+          ? null
+          : () {
+              widget.onSubmite?.call();
+              widget.onSubmitted?.call(widget.controller.text);
+            },
+    );
+  }
+}
+
+class InputIconButton extends StatelessWidget {
+  const InputIconButton({
+    super.key,
+    required this.icon,
+    this.onTap,
+    this.backgroundColor = Colors.transparent,
+    this.iconColor,
+    this.iconSize = kMediumFont,
+    this.size =
+        kMediumFont * 2, // لو صغير على الموبايل خليه 38 أو kMediumFont * 2.3
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback? onTap;
+  final Color backgroundColor;
+  final Color? iconColor;
+  final double iconSize;
+  final double size;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Material(
+      color: backgroundColor,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: widget.disableButton
-            ? null
-            : () {
-                widget.onSubmite?.call();
-                widget.onSubmitted?.call(widget.controller.text);
-              },
-        child: SizedBox(
-          width: kMediumFont * 2,
-          height: kMediumFont * 2,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: size,
           child: Icon(
-            widget.withButton,
-            color: widget.disableButton ? context.secondary : Colors.white,
-            size: kMediumFont + 2,
+            icon,
+            color: iconColor ?? context.secondary,
+            size: iconSize,
           ),
         ),
       ),
     );
+
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
   }
 }
