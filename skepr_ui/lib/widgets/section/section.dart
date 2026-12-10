@@ -539,7 +539,7 @@ class _SectionState<T> extends State<Section<T>> {
                       autoGrid: widget.autoGrid,
                       minGridItemWidth: widget.minGridItemWidth,
                       gridSpacing: widget.gridSpacing,
-                      maxGridColumns: widget.maxGridColumns,
+                      maxGridColumns: widget.maxGridColumns, 
                     )
                   : (widget.child ?? const SizedBox.shrink()),
             ),
