@@ -44,10 +44,12 @@ class Section<T> extends StatefulWidget {
     this.searchButton,
     this.collapsible = false,
     this.initiallyExpanded = true,
-
-    // ── جديد ──────────────────────────────
     this.autoOpenSearch = false,
     this.searchFocusNode,
+    this.autoGrid = false,
+    this.minGridItemWidth = 300,
+    this.gridSpacing = kSmallPadding,
+    this.maxGridColumns,
   }) : assert(title is String || title is Widget || title == null);
 
   final dynamic title;
@@ -74,6 +76,10 @@ class Section<T> extends StatefulWidget {
   final bool initiallyExpanded;
   final bool autoOpenSearch;
   final FocusNode? searchFocusNode;
+  final bool autoGrid;
+  final double minGridItemWidth;
+  final double gridSpacing;
+  final int? maxGridColumns;
 
   @override
   State<Section<T>> createState() => _SectionState<T>();
@@ -530,6 +536,10 @@ class _SectionState<T> extends State<Section<T>> {
                       padding: widget.padding,
                       lengthLimit: widget.lengthLimit,
                       itemBuilder: widget.itemBuilder!,
+                      autoGrid: widget.autoGrid,
+                      minGridItemWidth: widget.minGridItemWidth,
+                      gridSpacing: widget.gridSpacing,
+                      maxGridColumns: widget.maxGridColumns,
                     )
                   : (widget.child ?? const SizedBox.shrink()),
             ),

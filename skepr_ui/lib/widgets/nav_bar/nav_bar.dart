@@ -85,24 +85,21 @@ class _NavBarState extends State<NavBar> {
         ? widget.items.sublist(1)
         : widget.items;
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [
-              context.background,
-              context.background.withValues(alpha: 0),
-            ],
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [context.background, context.background.withValues(alpha: 0)],
         ),
-        padding: const EdgeInsets.only(
-          right: kLargePadding,
-          left: kLargePadding,
-          bottom: kDefaultPadding,
-        ),
+      ),
+      padding: const EdgeInsets.only(
+        right: kLargePadding,
+        left: kLargePadding,
+        bottom: kDefaultPadding,
+      ),
+      child: SafeArea(
+        top: false,
         child: Row(
           mainAxisAlignment: widget.hasRightAction
               ? MainAxisAlignment.spaceBetween

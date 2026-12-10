@@ -14,6 +14,10 @@ class SectionList<T> extends StatefulWidget {
   final int initialItemCount;
   final int loadMoreIncrement;
   final String? showMoreText;
+  final bool autoGrid;
+  final double minGridItemWidth;
+  final double gridSpacing;
+  final int? maxGridColumns;
 
   const SectionList({
     super.key,
@@ -26,6 +30,10 @@ class SectionList<T> extends StatefulWidget {
     this.initialItemCount = kDefaultSectionListInitialItems,
     this.loadMoreIncrement = kDefaultSectionListIncrement,
     this.showMoreText,
+    this.autoGrid = false,
+    this.minGridItemWidth = 300,
+    this.gridSpacing = kSmallPadding,
+    this.maxGridColumns,
   });
 
   @override
@@ -59,6 +67,18 @@ class _SectionListState<T> extends State<SectionList<T>> {
     });
   }
 
+  Widget _buildShowMoreButton() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: kSmallPadding),
+      child: Center(
+        child: TextButton(
+          onPressed: _showMore,
+          child: Text(widget.showMoreText ?? "عرض المزيد"),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.listItems.isEmpty) {
@@ -79,79 +99,77 @@ class _SectionListState<T> extends State<SectionList<T>> {
     final EdgeInsets listPadding =
         widget.padding ?? const EdgeInsets.all(kSmallPadding);
 
-    // حالة وجود lengthLimit (سكرول داخلي بارتفاع محسوب بدقة مع زرار عرض المزيد)
-    if (widget.lengthLimit != null) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          // قياس عينة أول عنصر في نفس الفريم للحصول على الارتفاع الفعلي بدون فريمات متأخرة
-          final sampleWidget = widget.itemBuilder(
-            context,
-            widget.listItems.first,
-            0,
-          );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double availableWidth =
+            (constraints.maxWidth - listPadding.horizontal).clamp(
+              0.0,
+              double.infinity,
+            );
+        final double spacing = widget.gridSpacing;
 
-          return Stack(
-            children: [
-              // عنصر مخفي تماماً لاستنتاج الارتفاع المتزامن
-              Opacity(
-                opacity: 0,
-                child: IgnorePointer(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                    child: sampleWidget,
-                  ),
-                ),
-              ),
-              _LimitedListView(
-                lengthLimit: widget.lengthLimit!,
-                itemCount: visibleCount + (hasMore ? 1 : 0),
-                padding: listPadding,
-                itemBuilder: (context, index) {
-                  if (hasMore && index == visibleCount) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: kSmallPadding,
-                      ),
-                      child: Center(
-                        child: TextButton(
-                          onPressed: _showMore,
-                          child: Text(widget.showMoreText ?? "عرض المزيد"),
-                        ),
-                      ),
-                    );
-                  }
-                  return widget.itemBuilder(
-                    context,
-                    widget.listItems[index],
-                    index,
-                  );
-                },
-              ),
-            ],
-          );
-        },
-      );
-    }
+        int columns = 1;
+        if (widget.autoGrid && availableWidth > 0) {
+          columns =
+              ((availableWidth + spacing) / (widget.minGridItemWidth + spacing))
+                  .floor()
+                  .clamp(1, widget.maxGridColumns ?? 6);
+        }
 
-    // الوضع العادي بدون lengthLimit
-    return ListView.builder(
-      padding: listPadding,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: visibleCount + (hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (hasMore && index == visibleCount) {
+        final int rowCount = columns == 1
+            ? visibleCount
+            : (visibleCount / columns).ceil();
+        final int totalItems = rowCount + (hasMore ? 1 : 0);
+
+        Widget buildRow(BuildContext context, int index) {
+          if (hasMore && index == rowCount) {
+            return _buildShowMoreButton();
+          }
+
+          if (columns == 1) {
+            return widget.itemBuilder(context, widget.listItems[index], index);
+          }
+
+          final int startIndex = index * columns;
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: kSmallPadding),
-            child: Center(
-              child: TextButton(
-                onPressed: _showMore,
-                child: Text(widget.showMoreText ?? "عرض المزيد"),
-              ),
+            padding: EdgeInsets.only(
+              bottom: index < rowCount - 1 ? spacing : 0,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: spacing,
+              children: [
+                for (int col = 0; col < columns; col++)
+                  Expanded(
+                    child: (startIndex + col) < visibleCount
+                        ? widget.itemBuilder(
+                            context,
+                            widget.listItems[startIndex + col],
+                            startIndex + col,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+              ],
             ),
           );
         }
-        return widget.itemBuilder(context, widget.listItems[index], index);
+
+        if (widget.lengthLimit != null) {
+          return _LimitedListView(
+            lengthLimit: widget.lengthLimit!,
+            itemCount: totalItems,
+            padding: listPadding,
+            itemBuilder: buildRow,
+          );
+        }
+
+        return ListView.builder(
+          padding: listPadding,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: totalItems,
+          itemBuilder: buildRow,
+        );
       },
     );
   }
