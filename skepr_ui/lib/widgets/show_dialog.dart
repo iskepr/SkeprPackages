@@ -101,56 +101,59 @@ class _CustomDialogState<T> extends State<CustomDialog<T>> {
       insetPadding: const EdgeInsets.symmetric(
         horizontal: kDefaultPadding * 1.5,
       ),
-      child: MyMaterial(
-        theme: MyMaterialTheme.glass,
-        whiteBG: false,
-        borderRadius: BorderRadius.circular(kLargeBorderRadius),
-        padding: const EdgeInsets.all(kLargeBorderRadius * 0.5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: kLargeFont,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (widget.subtitle != null) ...[
-              const SizedBox(height: kSmallPadding),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: MyMaterial(
+          theme: MyMaterialTheme.glass,
+          whiteBG: false,
+          borderRadius: BorderRadius.circular(kLargeBorderRadius),
+          padding: const EdgeInsets.all(kLargeBorderRadius * 0.5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
               Text(
-                widget.subtitle!,
+                widget.title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: kSmallFont,
-                  color: context.secondary,
+                style: const TextStyle(
+                  fontSize: kLargeFont,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-            if (widget.child != null) ...[
-              const SizedBox(height: kMediumPadding),
-              widget.child!,
-            ],
-            const SizedBox(height: kMediumPadding),
-            Row(
-              spacing: kMediumPadding,
-              children: [
-                DialogButton(
-                  title: withConfirm ? l10n.cancel : l10n.close,
-                  color: withConfirm ? context.error : context.primary,
-                  onPressed: _close,
-                ),
-                if (withConfirm)
-                  DialogButton(
-                    title: l10n.confirm,
-                    color: context.primary,
-                    onPressed: _confirm,
+              if (widget.subtitle != null) ...[
+                const SizedBox(height: kSmallPadding),
+                Text(
+                  widget.subtitle!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: kSmallFont,
+                    color: context.secondary,
                   ),
+                ),
               ],
-            ),
-          ],
+              if (widget.child != null) ...[
+                const SizedBox(height: kMediumPadding),
+                widget.child!,
+              ],
+              const SizedBox(height: kMediumPadding),
+              Row(
+                spacing: kMediumPadding,
+                children: [
+                  DialogButton(
+                    title: withConfirm ? l10n.cancel : l10n.close,
+                    color: withConfirm ? context.error : context.primary,
+                    onPressed: _close,
+                  ),
+                  if (withConfirm)
+                    DialogButton(
+                      title: l10n.confirm,
+                      color: context.primary,
+                      onPressed: _confirm,
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
