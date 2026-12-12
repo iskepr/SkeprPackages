@@ -11,6 +11,7 @@ class TextIcon extends StatefulWidget {
     this.size = kMediumFont,
     this.fontFamily,
     this.color,
+    this.maxLines,
     this.style = const TextStyle(),
     this.tooltipTitle,
     this.hideText = false,
@@ -26,6 +27,7 @@ class TextIcon extends StatefulWidget {
   final double size;
   final String? fontFamily;
   final Color? color;
+  final int? maxLines;
   final TextStyle style;
   final String? tooltipTitle;
   final bool hideText, disabled, markdown;
@@ -139,6 +141,8 @@ class _TextIconState extends State<TextIcon> {
                         : Text(
                             widget.title,
                             softWrap: true,
+                            maxLines: widget.maxLines,
+                            overflow: .ellipsis,
                             style: widget.style.copyWith(
                               fontSize: widget.size * 0.8,
                               color: widget.color,
