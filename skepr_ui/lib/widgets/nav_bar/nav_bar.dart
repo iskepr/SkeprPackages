@@ -112,6 +112,7 @@ class _NavBarState extends State<NavBar> {
                 child: BarButton(
                   icon: rightEntity.icon,
                   buttonsLength: 1,
+                  badge: rightEntity.badge,
                   isActive: rightEntity.isWidget && widget.currentIndex == 0,
                   onPressed: () => handleTap(rightEntity, 0),
                 ),
@@ -135,7 +136,8 @@ class _NavBarState extends State<NavBar> {
                   return BarButton(
                     icon: entity.icon,
                     title: entity.title,
-                    color: entity.color,
+                    badgeColor: entity.badgeColor,
+                    badge: entity.badge,
                     buttonsLength: leftItems.length,
                     isActive:
                         entity.isWidget && widget.currentIndex == actualIndex,
