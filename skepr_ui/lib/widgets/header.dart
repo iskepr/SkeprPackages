@@ -90,35 +90,47 @@ class Header extends StatelessWidget {
             ),
           );
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [bg.withValues(alpha: 0), bg],
-        ),
-      ),
-      padding: EdgeInsets.symmetric(
-        vertical: statusBarHeight == 0 ? kDefaultPadding : kSmallPadding,
-        horizontal: kDefaultPadding,
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _HeaderBar(
-              leading: leftSide,
-              middle: middle,
-              trailing: rightSide,
-              spacing: kSmallPadding,
+    return Stack(
+      children: [
+        // الخلفية الشفافة لا تستقبل أي لمس نهائياً
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [bg.withValues(alpha: 0), bg],
+                ),
+              ),
             ),
-            if (bottom != null) ...[
-              const SizedBox(height: kSmallPadding),
-              bottom!,
-            ],
-          ],
+          ),
         ),
-      ),
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: statusBarHeight == 0 ? kDefaultPadding : kSmallPadding,
+              horizontal: kDefaultPadding,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _HeaderBar(
+                  leading: leftSide,
+                  middle: middle,
+                  trailing: rightSide,
+                  spacing: kSmallPadding,
+                ),
+                if (bottom != null) ...[
+                  const SizedBox(height: kSmallPadding),
+                  bottom!,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

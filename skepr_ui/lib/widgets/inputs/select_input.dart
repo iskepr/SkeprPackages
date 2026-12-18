@@ -126,7 +126,7 @@ class _SelectInputState extends State<SelectInput> {
               bg: state.hasError ? context.error.withValues(alpha: 0.1) : null,
               listData: isExpanded ? widget.items : null,
               searchMatcher: showHeader ? (item) => item.name : null,
-              autoOpenSearch: showHeader && isExpanded,
+              autoOpen: (showHeader && isExpanded) ? const {.search} : const {},
               searchFocusNode: _searchFocusNode,
               emptyMessage: "${l10n.nothing} ${widget.title}",
               lengthLimit: kDefultSectionListLimit,

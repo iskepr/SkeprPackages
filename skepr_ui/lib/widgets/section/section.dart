@@ -44,7 +44,7 @@ class Section<T> extends StatefulWidget {
     this.searchButton,
     this.collapsible = false,
     this.initiallyExpanded = true,
-    this.autoOpenSearch = false,
+    this.autoOpen = const {},
     this.searchFocusNode,
     this.autoGrid = false,
     this.minGridItemWidth = 300,
@@ -74,7 +74,7 @@ class Section<T> extends StatefulWidget {
   final Function(String query)? searchButton;
   final bool collapsible;
   final bool initiallyExpanded;
-  final bool autoOpenSearch;
+  final Set<SectionToggle> autoOpen;
   final FocusNode? searchFocusNode;
   final bool autoGrid;
   final double minGridItemWidth;
@@ -89,17 +89,16 @@ class _SectionState<T> extends State<Section<T>> {
   static const _searchDebounceDuration = Duration(milliseconds: 300);
 
   String _searchQuery = "";
-  bool enableSearch = false;
   final FocusNode _focusNode = FocusNode();
   final TextEditingController _controller = TextEditingController();
   Timer? _searchDebounceTimer;
 
-  bool enableSorting = false;
+  final Set<SectionToggle> _openToggles = {};
+
   int selectedSort = 0;
   bool isAscending = false;
 
   List<SectionFilterEntity<T>> filterOptions = [];
-  bool enableFilter = false;
   List<int> selectedFilters = [0];
   Map<int, bool> toggledStates = {};
 
@@ -137,6 +136,66 @@ class _SectionState<T> extends State<Section<T>> {
     ];
   }
 
+  bool _isOpen(SectionToggle type) => _openToggles.contains(type);
+
+  bool _isAvailable(SectionToggle type) => switch (type) {
+    SectionToggle.search => _withSearch,
+    SectionToggle.sort => _effectiveSortOptions.isNotEmpty,
+    SectionToggle.filter => filterOptions.isNotEmpty,
+  };
+
+  void _handleSearchVisibility(bool isOpen) {
+    if (isOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isOpen(SectionToggle.search)) {
+          _effectiveFocusNode.requestFocus();
+        }
+      });
+    } else {
+      _searchDebounceTimer?.cancel();
+      _effectiveFocusNode.unfocus();
+      _controller.clear();
+      if (_searchQuery.isNotEmpty) {
+        _searchQuery = "";
+        _dirty = true;
+      }
+    }
+  }
+
+  void _setToggles(Iterable<SectionToggle> types, {required bool open}) {
+    final wasSearchOpen = _isOpen(SectionToggle.search);
+
+    for (final type in types) {
+      if (open && _isAvailable(type)) {
+        _openToggles.add(type);
+      } else if (!open) {
+        _openToggles.remove(type);
+      }
+    }
+
+    final isSearchOpen = _isOpen(SectionToggle.search);
+    if (wasSearchOpen != isSearchOpen) {
+      _handleSearchVisibility(isSearchOpen);
+    }
+  }
+
+  void toggleAction(SectionToggle type) {
+    if (!_isAvailable(type)) return;
+
+    setState(() {
+      final shouldOpen = !_isOpen(type);
+
+      if (shouldOpen) {
+        final toClose = _openToggles
+            .where((t) => t != type && !widget.autoOpen.contains(t))
+            .toList();
+        _setToggles(toClose, open: false);
+      }
+
+      _setToggles([type], open: shouldOpen);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -146,39 +205,13 @@ class _SectionState<T> extends State<Section<T>> {
       isAscending = true;
     }
 
-    if (widget.autoOpenSearch && _withSearch) {
-      enableSearch = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _effectiveFocusNode.requestFocus();
-      });
-    }
-
     _rebuildFilterOptions(applyInitialDefaults: true);
+    _setToggles(widget.autoOpen, open: true);
   }
 
   @override
   void didUpdateWidget(covariant Section<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    if (widget.autoOpenSearch && !oldWidget.autoOpenSearch) {
-      if (_withSearch) {
-        enableSearch = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _effectiveFocusNode.requestFocus();
-        });
-      }
-    } else if (!widget.autoOpenSearch && oldWidget.autoOpenSearch) {
-      if (enableSearch) {
-        enableSearch = false;
-        _searchDebounceTimer?.cancel();
-        _effectiveFocusNode.unfocus();
-        _controller.clear();
-        if (_searchQuery.isNotEmpty) {
-          _searchQuery = "";
-          _dirty = true;
-        }
-      }
-    }
 
     if (!identical(oldWidget.listData, widget.listData) ||
         oldWidget.listData?.length != widget.listData?.length ||
@@ -207,6 +240,13 @@ class _SectionState<T> extends State<Section<T>> {
         oldWidget.filterOptions.length != widget.filterOptions.length) {
       _dirty = true;
       _rebuildFilterOptions();
+    }
+
+    final added = widget.autoOpen.difference(oldWidget.autoOpen);
+    final removed = oldWidget.autoOpen.difference(widget.autoOpen);
+    if (added.isNotEmpty || removed.isNotEmpty) {
+      _setToggles(removed, open: false);
+      _setToggles(added, open: true);
     }
   }
 
@@ -254,8 +294,10 @@ class _SectionState<T> extends State<Section<T>> {
     );
   }
 
-  List<SectionHeaderButton> _buildActions(List<T> filteredList) {
-    final effectiveSorts = _effectiveSortOptions;
+  List<SectionHeaderButton> _buildActions(
+    List<T> filteredList,
+    List<SectionSortEntity<T>> effectiveSorts,
+  ) {
     return [
       ...widget.actionButtons,
       if (widget.actionButtonsBuilder != null)
@@ -291,31 +333,6 @@ class _SectionState<T> extends State<Section<T>> {
           icon: isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
         ),
     ];
-  }
-
-  void toggleAction(SectionToggle type) {
-    setState(() {
-      enableSearch = type == SectionToggle.search && !enableSearch;
-      enableSorting = type == SectionToggle.sort && !enableSorting;
-      enableFilter = type == SectionToggle.filter && !enableFilter;
-    });
-
-    if (enableSearch) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _effectiveFocusNode.requestFocus();
-      });
-    } else {
-      _searchDebounceTimer?.cancel();
-      _effectiveFocusNode.unfocus();
-      _controller.clear();
-
-      if (_searchQuery.isNotEmpty) {
-        setState(() {
-          _searchQuery = "";
-          _dirty = true;
-        });
-      }
-    }
   }
 
   void _onSearchChanged(String? value) {
@@ -458,9 +475,9 @@ class _SectionState<T> extends State<Section<T>> {
     }
 
     final resultList = _processedData;
-    final actions = _buildActions(resultList);
-    final hasList = widget.listData != null && widget.itemBuilder != null;
     final effectiveSorts = _effectiveSortOptions;
+    final actions = _buildActions(resultList, effectiveSorts);
+    final hasList = widget.listData != null && widget.itemBuilder != null;
 
     return Container(
       margin: widget.margin,
@@ -479,15 +496,15 @@ class _SectionState<T> extends State<Section<T>> {
             ),
           if (_withSearch && isExpanded)
             SectionSearchInput(
-              enableSearch: enableSearch,
-              focusNode: _effectiveFocusNode, // ← التغيير
+              enableSearch: _isOpen(SectionToggle.search),
+              focusNode: _effectiveFocusNode,
               controller: _controller,
               disableButton: widget.searchButton == null,
               onChanged: _onSearchChanged,
             ),
           if (effectiveSorts.isNotEmpty && isExpanded)
             SectionSorts<T>(
-              enableSorting: enableSorting,
+              enableSorting: _isOpen(SectionToggle.sort),
               selectedSort: selectedSort,
               sorts: effectiveSorts,
               isAscending: isAscending,
@@ -505,7 +522,7 @@ class _SectionState<T> extends State<Section<T>> {
             ),
           if (widget.filterOptions.isNotEmpty && isExpanded)
             SectionFilters<T>(
-              enableFilter: enableFilter,
+              enableFilter: _isOpen(SectionToggle.filter),
               selectedFilters: selectedFilters,
               toggledStates: toggledStates,
               filters: filterOptions,
@@ -539,7 +556,7 @@ class _SectionState<T> extends State<Section<T>> {
                       autoGrid: widget.autoGrid,
                       minGridItemWidth: widget.minGridItemWidth,
                       gridSpacing: widget.gridSpacing,
-                      maxGridColumns: widget.maxGridColumns, 
+                      maxGridColumns: widget.maxGridColumns,
                     )
                   : (widget.child ?? const SizedBox.shrink()),
             ),
