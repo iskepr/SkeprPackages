@@ -56,7 +56,9 @@ extension DateTimeFormat on DateTime {
   String get timeAgo {
     final date = this;
     final now = DateTime.now();
-    final diff = now.difference(date);
+    var diff = now.difference(date);
+    // A future time (clock skew, scheduled item) reads as "now".
+    if (diff.isNegative) diff = Duration.zero;
 
     if (diff.inDays == 0) {
       if (diff.inHours == 0) {
@@ -90,6 +92,9 @@ bool isDifferentLocalDay(DateTime? a, DateTime? b) {
 extension FormateTimeDuration on Duration {
   // ساعة ودقيقتان
   String get formatDurationText {
+    // A span that ran past zero (an exam timer after its end) reads as
+    // an elapsed clock, never as a negative count.
+    if (isNegative) return Duration.zero.formatDuration;
     if (inMinutes == 0) return l10n.notSpecified;
 
     final h = inHours;
@@ -105,9 +110,11 @@ extension FormateTimeDuration on Duration {
 
   /// تنسيق المدة: `MM:SS` أو `H:MM:SS`
   String get formatDuration {
-    final h = inHours;
-    final m = inMinutes.remainder(60).toString().padLeft(2, "0");
-    final s = inSeconds.remainder(60).toString().padLeft(2, "0");
+    // A timer that ran past zero shows 00:00, never a negative value.
+    final d = isNegative ? Duration.zero : this;
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, "0");
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, "0");
     return h > 0 ? "$h:$m:$s" : "$m:$s";
   }
 }

@@ -5,14 +5,13 @@ export "date_time.dart";
 export "string_extensions.dart";
 
 extension StringExtension on String {
-  String get removeEl => replaceFirst("ال", "");
+  /// Drops the Arabic definite article only when the word starts with it.
+  String get removeEl => startsWith("ال") ? substring(2) : this;
 
+  /// Adds the Arabic definite article unless the word already has it.
   String addEl(String lang) {
-    if (lang == "ar") {
-      return "ال$this";
-    } else {
-      return this;
-    }
+    if (lang != "ar" || startsWith("ال")) return this;
+    return "ال$this";
   }
 }
 
@@ -24,13 +23,19 @@ extension DirectionalityExtension on BuildContext {
 }
 
 extension TimeExtension on String {
+  /// Stored weekday 1 (Sunday) .. 7 (Saturday); Arabic-Indic digits accepted.
   int? get weekDayNumber {
-    return int.tryParse(this);
+    const arabic = "٠١٢٣٤٥٦٧٨٩";
+    final ascii = trim().split("").map((c) {
+      final i = arabic.indexOf(c);
+      return i < 0 ? c : "$i";
+    }).join();
+    return int.tryParse(ascii);
   }
 
   String get weekDayName {
     final index = weekDayNumber;
-    if (index == null) return "";
+    if (index == null || index < 1 || index > 7) return "";
     return DateFormat.EEEE().format(
       DateTime(2024, 1, (index == 1) ? 7 : index - 1),
     );
@@ -65,7 +70,10 @@ extension NavigationHelpers on BuildContext {
 
 extension FormateNames on String {
   String userName({int length = 2}) {
-    final parts = split(" ");
+    final parts = trim()
+        .split(RegExp(r"\s+"))
+        .where((p) => p.isNotEmpty)
+        .toList();
     final finalLength = parts.length <= length ? parts.length : length;
     final List<String> names = [];
     for (var i = 0; i < finalLength; i++) {
