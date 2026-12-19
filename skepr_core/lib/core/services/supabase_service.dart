@@ -514,7 +514,8 @@ class SupabaseService extends DatabaseClient {
         return f.value == null ? q : q.lte(f.field, f.value);
 
       case FilterOperator.inList:
-        if (f.value is! Iterable || (f.value as Iterable).isEmpty) return q;
+        if (f.value is! Iterable) return q;
+        if ((f.value as Iterable).isEmpty) return q.filter(f.field, "in", "()");
         return q.inFilter(f.field, List<dynamic>.from(f.value as Iterable));
 
       case FilterOperator.iss:

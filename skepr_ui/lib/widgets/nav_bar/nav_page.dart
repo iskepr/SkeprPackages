@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:flutter/rendering.dart";
 import "package:skepr_ui/skepr_ui.dart";
 import "package:skepr_ui/widgets/nav_bar/pull_refresh_wrapper.dart";
 import "package:url_launcher/url_launcher.dart";
@@ -64,6 +65,32 @@ class NavPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _IslandCollapseHost(
+      builder: (context, collapse) => DynamicIslandCollapseScope(
+        signal: collapse,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: NotificationListener<UserScrollNotification>(
+                // Only scrolls the user drives (finger, wheel, trackpad)
+                // collapse the island, not scrolls made from code.
+                onNotification: (notification) {
+                  if (notification.direction != ScrollDirection.idle) {
+                    collapse.collapseAll();
+                  }
+                  return false;
+                },
+                child: _buildBody(context),
+              ),
+            ),
+            Positioned(top: 0, left: 0, right: 0, child: header),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final double statusBarHeight = MediaQuery.of(context).padding.top;
     final double totalTopPadding = statusBarHeight + 65;
 
@@ -83,12 +110,7 @@ class NavPage extends StatelessWidget {
           )
         : _buildSinglePage(totalTopPadding);
 
-    return Stack(
-      children: [
-        Positioned.fill(child: finalBody),
-        Positioned(top: 0, left: 0, right: 0, child: header),
-      ],
-    );
+    return finalBody;
   }
 
   Widget _buildSinglePage(double totalTopPadding) {
@@ -182,4 +204,31 @@ class NavPage extends StatelessWidget {
         ? paddedContent
         : SizedBox.expand(child: paddedContent);
   }
+}
+
+/// Owns the signal that collapses the page's islands when the user scrolls.
+class _IslandCollapseHost extends StatefulWidget {
+  const _IslandCollapseHost({required this.builder});
+
+  final Widget Function(
+    BuildContext context,
+    DynamicIslandCollapseSignal collapse,
+  )
+  builder;
+
+  @override
+  State<_IslandCollapseHost> createState() => _IslandCollapseHostState();
+}
+
+class _IslandCollapseHostState extends State<_IslandCollapseHost> {
+  final DynamicIslandCollapseSignal _collapse = DynamicIslandCollapseSignal();
+
+  @override
+  void dispose() {
+    _collapse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _collapse);
 }

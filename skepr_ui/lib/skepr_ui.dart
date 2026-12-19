@@ -17,6 +17,7 @@ export "./core/utils/show_message.dart";
 export "./generated/skepr_localizations.dart";
 // widgets
 export "./widgets/custom_list_tile.dart";
+export "./widgets/dynamic_island.dart";
 export "./widgets/inputs/input.dart";
 export "./widgets/section/section.dart";
 export "./widgets/show_dialog.dart";

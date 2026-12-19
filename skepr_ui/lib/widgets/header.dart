@@ -1,4 +1,5 @@
 import "dart:math" as math;
+import "dart:ui" as ui;
 
 import "package:flutter/material.dart";
 import "package:flutter/rendering.dart";
@@ -79,16 +80,11 @@ class Header extends StatelessWidget {
             ),
           );
 
-    final middle = center == null
-        ? null
-        : IntrinsicWidth(
-            child: DefaultTextStyle.merge(
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              child: center!,
-            ),
-          );
+    final middle = switch (center) {
+      null => null,
+      final DynamicIsland island => island,
+      final Widget other => DynamicIsland(compact: other),
+    };
 
     return Stack(
       children: [
@@ -222,9 +218,9 @@ class _RenderHeaderBar extends RenderBox
       return child.size;
     }
 
-    void place(RenderBox? child, double x) {
+    void place(RenderBox? child, double x, [double y = 0.0]) {
       if (child == null) return;
-      (child.parentData as BoxParentData).offset = Offset(x, 0.0);
+      (child.parentData as BoxParentData).offset = Offset(x, y);
     }
 
     final trailingSize = layout(trailing, maxWidth);
@@ -232,44 +228,88 @@ class _RenderHeaderBar extends RenderBox
         ? trailingSize.width + spacing
         : 0.0;
 
-    final maxLeadingWidth = middle != null
-        ? (maxWidth - trailingOccupied - spacing).clamp(0.0, maxWidth * 0.45)
-        : maxWidth - trailingOccupied;
-    final leadingSize = layout(leading, maxLeadingWidth);
+    final island = findDynamicIslandMetrics(middle);
+    // The title leaves at least a tappable pill's width for the island.
+    final islandReserve = island != null ? kMinInteractiveDimension : 0.0;
+    final leadingSize = layout(
+      leading,
+      middle != null
+          ? (maxWidth - trailingOccupied - spacing - islandReserve).clamp(
+              0.0,
+              maxWidth * 0.45,
+            )
+          : maxWidth - trailingOccupied,
+    );
     final startOccupied = leadingSize.width > 0
         ? leadingSize.width + spacing
         : 0.0;
+    final gap = math.max(0.0, maxWidth - startOccupied - trailingOccupied);
 
-    final middleSize = layout(
-      middle,
-      maxWidth - startOccupied - trailingOccupied,
-    );
+    final rowHeight = math.max(leadingSize.height, trailingSize.height);
 
-    final finalHeight = constraints.constrainHeight(
-      [
-        leadingSize.height,
-        middleSize.height,
-        trailingSize.height,
-      ].reduce(math.max),
+    final middleProgress = island?.expansionProgress ?? 0.0;
+    var middleCompactWidth = 0.0;
+    var openWidth = maxWidth;
+    var middleSize = Size.zero;
+    if (middle != null && island != null) {
+      // The island keeps its compact width, then grows to the full bar width
+      // and covers whatever sits beside it while expanded.
+      middleCompactWidth = math.min(island.compactExtent, gap);
+      // Opened, it fills a phone-width bar; on wider bars it is only as wide
+      // as its content needs.
+      openWidth = math.max(
+        middleCompactWidth,
+        maxWidth <= island.maxExpandedWidth
+            ? maxWidth
+            : math.min(maxWidth, island.expandedExtent),
+      );
+      final width = ui.lerpDouble(
+        middleCompactWidth,
+        openWidth,
+        middleProgress,
+      )!;
+      middle.layout(
+        BoxConstraints(minWidth: width, maxWidth: width, maxHeight: maxHeight),
+        parentUsesSize: true,
+      );
+      middleSize = middle.size;
+    } else {
+      middleSize = layout(middle, gap);
+      middleCompactWidth = middleSize.width;
+    }
+
+    size = Size(
+      maxWidth,
+      constraints.constrainHeight(math.max(rowHeight, middleSize.height)),
     );
-    size = Size(maxWidth, finalHeight);
 
     place(leading, isRtl ? maxWidth - leadingSize.width : 0.0);
     place(trailing, isRtl ? 0.0 : maxWidth - trailingSize.width);
 
     if (middle != null) {
-      final idealX = (maxWidth - middleSize.width) / 2;
+      final ideal = (maxWidth - middleCompactWidth) / 2;
       final minX = isRtl ? trailingOccupied : startOccupied;
       final maxX = isRtl
-          ? maxWidth - startOccupied - middleSize.width
-          : maxWidth - trailingOccupied - middleSize.width;
-      place(middle, minX <= maxX ? idealX.clamp(minX, maxX) : minX);
+          ? maxWidth - startOccupied - middleCompactWidth
+          : maxWidth - trailingOccupied - middleCompactWidth;
+      final compactX = minX <= maxX ? ideal.clamp(minX, maxX) : minX;
+      // Opened, it sits centered in the bar (edge to edge when it fills it).
+      final openX = (maxWidth - openWidth) / 2;
+      place(middle, ui.lerpDouble(compactX, openX, middleProgress)!);
     }
   }
 
+  // The middle slot is painted last and hit-tested first so an expanded
+  // island sits above the header buttons.
+  List<RenderBox> get _paintOrder => [
+    ?childForSlot(_HeaderSlot.leading),
+    ?childForSlot(_HeaderSlot.trailing),
+    ?childForSlot(_HeaderSlot.middle),
+  ];
+
   @override
   void paint(PaintingContext context, Offset offset) {
-    for (final child in children) {
+    for (final child in _paintOrder) {
       final parentData = child.parentData as BoxParentData;
       context.paintChild(child, parentData.offset + offset);
     }
@@ -277,7 +317,7 @@ class _RenderHeaderBar extends RenderBox
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    for (final child in children.toList().reversed) {
+    for (final child in _paintOrder.reversed) {
       final parentData = child.parentData as BoxParentData;
       if (result.addWithPaintOffset(
         offset: parentData.offset,
