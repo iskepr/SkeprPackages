@@ -28,57 +28,86 @@ class Header extends StatelessWidget {
   final bool? withBackButton;
   final Color? bg;
 
+  static const double _kPillHeight = kMinInteractiveDimension;
+  static const double _kPillPadding = 4.0;
+  static const double _kInnerButtonSize = _kPillHeight - (_kPillPadding * 2);
+
+  Widget _buildPill(List<Widget> items) {
+    final isSingle = items.length == 1;
+    return MyMaterial(
+      height: _kPillHeight,
+      width: isSingle ? _kPillHeight : null,
+      padding: const EdgeInsets.all(_kPillPadding),
+      child: IconButtonTheme(
+        data: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(_kInnerButtonSize),
+            minimumSize: const Size.square(_kInnerButtonSize),
+            maximumSize: const Size.square(_kInnerButtonSize),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        child: isSingle
+            ? Center(child: items.first)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: items,
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final canPop = withBackButton ?? Navigator.of(context).canPop();
     final statusBarHeight = MediaQuery.of(context).padding.top;
     final bg = this.bg ?? context.background;
 
+    final hasStart = start != null && start!.isNotEmpty;
     final leftSide = Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (start != null) ...[
-          MyMaterial(child: Row(children: start!)),
+        if (hasStart) ...[
+          _buildPill(start!),
           const SizedBox(width: kSmallPadding),
         ],
         Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: switch (title) {
-              final String text => Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: kLargeFont,
-                  height: 2,
-                  fontWeight: FontWeight.w600,
-                ),
+          child: switch (title) {
+            final String text => Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: kLargeFont,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
               ),
-              final Widget widget => widget,
-              _ => const SizedBox.shrink(),
-            },
-          ),
+            ),
+            final Widget widget => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: widget,
+            ),
+            _ => const SizedBox.shrink(),
+          },
         ),
       ],
     );
 
-    final rightSide = (end == null && !canPop)
-        ? null
-        : MyMaterial(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ...?end,
-                if (canPop)
-                  IconButton(
-                    icon: const Icon(LucideIcons.chevronRight),
-                    onPressed: () => context.close(),
-                  ),
-              ],
-            ),
-          );
+    final endItems = <Widget>[
+      ...?end,
+      if (canPop)
+        IconButton(
+          icon: const Icon(LucideIcons.chevronRight),
+          onPressed: () => context.close(),
+        ),
+    ];
+
+    final rightSide = endItems.isEmpty ? null : _buildPill(endItems);
 
     final middle = switch (center) {
       null => null,
@@ -218,7 +247,7 @@ class _RenderHeaderBar extends RenderBox
       return child.size;
     }
 
-    void place(RenderBox? child, double x, [double y = 0.0]) {
+    void place(RenderBox? child, double x, double y) {
       if (child == null) return;
       (child.parentData as BoxParentData).offset = Offset(x, y);
     }
@@ -278,13 +307,24 @@ class _RenderHeaderBar extends RenderBox
       middleCompactWidth = middleSize.width;
     }
 
-    size = Size(
-      maxWidth,
-      constraints.constrainHeight(math.max(rowHeight, middleSize.height)),
+    final barHeight = constraints.constrainHeight(
+      math.max(
+        kMinInteractiveDimension,
+        math.max(rowHeight, middleSize.height),
+      ),
     );
+    size = Size(maxWidth, barHeight);
 
-    place(leading, isRtl ? maxWidth - leadingSize.width : 0.0);
-    place(trailing, isRtl ? 0.0 : maxWidth - trailingSize.width);
+    place(
+      leading,
+      isRtl ? maxWidth - leadingSize.width : 0.0,
+      (barHeight - leadingSize.height) / 2,
+    );
+    place(
+      trailing,
+      isRtl ? 0.0 : maxWidth - trailingSize.width,
+      (barHeight - trailingSize.height) / 2,
+    );
 
     if (middle != null) {
       final ideal = (maxWidth - middleCompactWidth) / 2;
@@ -295,7 +335,11 @@ class _RenderHeaderBar extends RenderBox
       final compactX = minX <= maxX ? ideal.clamp(minX, maxX) : minX;
       // Opened, it sits centered in the bar (edge to edge when it fills it).
       final openX = (maxWidth - openWidth) / 2;
-      place(middle, ui.lerpDouble(compactX, openX, middleProgress)!);
+      place(
+        middle,
+        ui.lerpDouble(compactX, openX, middleProgress)!,
+        (barHeight - middleSize.height) / 2,
+      );
     }
   }
 
@@ -332,10 +376,14 @@ class _RenderHeaderBar extends RenderBox
   }
 
   @override
-  double computeMinIntrinsicHeight(double width) =>
-      children.fold(0.0, (h, c) => math.max(h, c.getMinIntrinsicHeight(width)));
+  double computeMinIntrinsicHeight(double width) => children.fold(
+    kMinInteractiveDimension,
+    (h, c) => math.max(h, c.getMinIntrinsicHeight(width)),
+  );
 
   @override
-  double computeMaxIntrinsicHeight(double width) =>
-      children.fold(0.0, (h, c) => math.max(h, c.getMaxIntrinsicHeight(width)));
+  double computeMaxIntrinsicHeight(double width) => children.fold(
+    kMinInteractiveDimension,
+    (h, c) => math.max(h, c.getMaxIntrinsicHeight(width)),
+  );
 }
