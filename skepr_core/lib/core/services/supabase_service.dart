@@ -174,14 +174,12 @@ class SupabaseService extends DatabaseClient {
     String? userMessage,
     void Function(R result)? onSuccess,
   }) async {
-    try {
-      final result = await _withRetry(action, source: source);
-      if (userMessage != null) showMessage(userMessage, isError: false);
-      onSuccess?.call(result);
-      return result;
-    } catch (e) {
-      rethrow;
-    }
+    final result = await NetworkActivity.track(
+      _withRetry(action, source: source),
+    );
+    if (userMessage != null) showMessage(userMessage, isError: false);
+    onSuccess?.call(result);
+    return result;
   }
 
   // ── Auth surface ─────────────────────────────────────────────────────────
@@ -313,7 +311,9 @@ class SupabaseService extends DatabaseClient {
     Map<String, dynamic> body,
   ) async {
     try {
-      final response = await _supabase.functions.invoke(name, body: body);
+      final response = await NetworkActivity.track(
+        _supabase.functions.invoke(name, body: body),
+      );
       return {"status": response.status, "data": response.data};
     } on FunctionException catch (e, t) {
       showError(e, "function_$name", stackTrace: t);

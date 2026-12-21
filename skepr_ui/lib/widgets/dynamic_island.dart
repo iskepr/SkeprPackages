@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:math" as math;
 import "dart:ui" as ui;
 
+import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:flutter/physics.dart";
 import "package:flutter/rendering.dart";
@@ -74,6 +75,11 @@ class DynamicIsland extends StatefulWidget {
   final double maxExpandedWidth;
   final ValueChanged<bool>? onExpansionChanged;
 
+  /// App-wide activity (network requests, for example). While it is true
+  /// every island plays the default loading animation, even when its own
+  /// [isLoading] is false, so all loading shows in one place.
+  static ValueListenable<bool>? activity;
+
   /// The controller of the closest enclosing island, or null.
   static DynamicIslandController? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_DynamicIslandScope>()?.controller;
@@ -143,8 +149,12 @@ class _DynamicIslandState extends State<DynamicIsland>
   DynamicIslandController get _controller =>
       widget.controller ?? (_internalController ??= DynamicIslandController());
 
-  DynamicIslandLoadingStyle? get _activeStyle =>
-      widget.isLoading ? widget.loadingStyle : null;
+  DynamicIslandLoadingStyle? get _activeStyle {
+    if (widget.isLoading) return widget.loadingStyle;
+    return DynamicIsland.activity?.value == true
+        ? DynamicIslandLoadingStyle.sweep
+        : null;
+  }
 
   bool get _canExpand => widget.expanded != null;
 
@@ -152,6 +162,12 @@ class _DynamicIslandState extends State<DynamicIsland>
   void initState() {
     super.initState();
     _controller.addListener(_onControllerChanged);
+    DynamicIsland.activity?.addListener(_onActivityChanged);
+  }
+
+  void _onActivityChanged() {
+    if (!mounted) return;
+    setState(_syncEffects);
   }
 
   @override
@@ -188,6 +204,7 @@ class _DynamicIslandState extends State<DynamicIsland>
   @override
   void dispose() {
     _idleTimer?.cancel();
+    DynamicIsland.activity?.removeListener(_onActivityChanged);
     _collapseSignal?.removeListener(_onCollapseSignal);
     (widget.controller ?? _internalController)?.removeListener(
       _onControllerChanged,

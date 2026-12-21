@@ -3,6 +3,7 @@ import "package:flutter/widgets.dart";
 export "core/helpers/data_resource.dart";
 export "core/helpers/env_helper.dart";
 export "core/helpers/hive_helper.dart";
+export "core/helpers/network_activity.dart";
 // services
 export "core/services/database_client.dart";
 export "core/services/device_service.dart";

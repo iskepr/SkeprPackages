@@ -92,7 +92,7 @@ class NavPage extends StatelessWidget {
 
   Widget _buildBody(BuildContext context) {
     final double statusBarHeight = MediaQuery.of(context).padding.top;
-    final double totalTopPadding = statusBarHeight + 65;
+    final double totalTopPadding = statusBarHeight + 70;
 
     final Widget finalBody = pages != null
         ? PageView.builder(
