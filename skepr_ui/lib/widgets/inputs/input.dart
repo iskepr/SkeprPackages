@@ -43,6 +43,7 @@ class Input extends StatefulWidget {
     this.fullWidth = false,
     this.actionButtons,
     this.contentInsertionConfiguration,
+    this.field,
   });
 
   final String? labelText, value;
@@ -72,6 +73,7 @@ class Input extends StatefulWidget {
   final bool fullWidth;
   final List<Widget>? actionButtons;
   final ContentInsertionConfiguration? contentInsertionConfiguration;
+  final TextField? field;
 
   @override
   State<Input> createState() => _InputState();
@@ -158,6 +160,7 @@ class _InputState extends State<Input> {
       autofillHints: widget.autofillHints,
       actionButtons: widget.actionButtons,
       contentInsertionConfiguration: widget.contentInsertionConfiguration,
+      field: widget.field,
     );
   }
 }

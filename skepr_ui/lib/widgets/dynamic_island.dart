@@ -6,6 +6,7 @@ import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:flutter/physics.dart";
 import "package:flutter/rendering.dart";
+import "package:flutter/scheduler.dart";
 import "package:flutter/services.dart";
 import "package:skepr_ui/skepr_ui.dart";
 
@@ -145,6 +146,7 @@ class _DynamicIslandState extends State<DynamicIsland>
   Timer? _idleTimer;
   bool _showExpanded = false;
   bool _reduceMotion = false;
+  bool _activityRebuildScheduled = false;
 
   DynamicIslandController get _controller =>
       widget.controller ?? (_internalController ??= DynamicIslandController());
@@ -167,6 +169,17 @@ class _DynamicIslandState extends State<DynamicIsland>
 
   void _onActivityChanged() {
     if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_activityRebuildScheduled) return;
+      _activityRebuildScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _activityRebuildScheduled = false;
+        if (!mounted) return;
+        setState(_syncEffects);
+      });
+      return;
+    }
     setState(_syncEffects);
   }
 

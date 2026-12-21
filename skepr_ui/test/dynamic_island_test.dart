@@ -153,6 +153,39 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets("activity changes during a sibling build are deferred", (
+    tester,
+  ) async {
+    final activity = ValueNotifier(false);
+    DynamicIsland.activity = activity;
+    addTearDown(() {
+      DynamicIsland.activity = null;
+      activity.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              const DynamicIsland(compact: Text("compact")),
+              Builder(
+                builder: (_) {
+                  if (!activity.value) activity.value = true;
+                  return const Text("trigger");
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets("stays in the button row when the summary is long", (
     tester,
   ) async {
