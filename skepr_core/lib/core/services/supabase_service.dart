@@ -398,10 +398,11 @@ class SupabaseService extends DatabaseClient {
     source: "select_$tableName",
     action: () async {
       if (options.countOnly) {
-        final res = await _supabase
-            .from(tableName)
-            .select(kFid)
-            .count(CountOption.exact);
+        dynamic countQuery = _supabase.from(tableName).select(kFid);
+        for (final header in options.headers.entries) {
+          countQuery = countQuery.setHeader(header.key, header.value);
+        }
+        final res = await countQuery.count(CountOption.exact);
         return res.count;
       }
 
