@@ -174,12 +174,14 @@ class SupabaseService extends DatabaseClient {
     String? userMessage,
     void Function(R result)? onSuccess,
   }) async {
-    final result = await NetworkActivity.track(
-      _withRetry(action, source: source),
-    );
-    if (userMessage != null) showMessage(userMessage, isError: false);
-    onSuccess?.call(result);
-    return result;
+    try {
+      final result = await _withRetry(action, source: source);
+      if (userMessage != null) showMessage(userMessage, isError: false);
+      onSuccess?.call(result);
+      return result;
+    } catch (e) {
+      rethrow;
+    }
   }
 
   // ── Auth surface ─────────────────────────────────────────────────────────
@@ -311,9 +313,7 @@ class SupabaseService extends DatabaseClient {
     Map<String, dynamic> body,
   ) async {
     try {
-      final response = await NetworkActivity.track(
-        _supabase.functions.invoke(name, body: body),
-      );
+      final response = await _supabase.functions.invoke(name, body: body);
       return {"status": response.status, "data": response.data};
     } on FunctionException catch (e, t) {
       showError(e, "function_$name", stackTrace: t);
@@ -406,6 +406,9 @@ class SupabaseService extends DatabaseClient {
       }
 
       dynamic query = _supabase.from(tableName).select(options.select);
+      for (final header in options.headers.entries) {
+        query = query.setHeader(header.key, header.value);
+      }
       query = _applyFilters(query, options.filters);
 
       if (options.orFilters.isNotEmpty) {
@@ -514,8 +517,7 @@ class SupabaseService extends DatabaseClient {
         return f.value == null ? q : q.lte(f.field, f.value);
 
       case FilterOperator.inList:
-        if (f.value is! Iterable) return q;
-        if ((f.value as Iterable).isEmpty) return q.filter(f.field, "in", "()");
+        if (f.value is! Iterable || (f.value as Iterable).isEmpty) return q;
         return q.inFilter(f.field, List<dynamic>.from(f.value as Iterable));
 
       case FilterOperator.iss:

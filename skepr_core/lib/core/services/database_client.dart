@@ -213,6 +213,7 @@ class QueryOptions {
   final bool single;
   final bool maybeSingle;
   final bool countOnly;
+  final Map<String, String> headers;
 
   const QueryOptions({
     this.select = "*",
@@ -225,5 +226,6 @@ class QueryOptions {
     this.ascending = false,
     this.single = false,
     this.maybeSingle = false,
+    this.headers = const {},
   });
 }
