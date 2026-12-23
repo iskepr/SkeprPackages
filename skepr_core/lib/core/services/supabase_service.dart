@@ -490,11 +490,21 @@ class SupabaseService extends DatabaseClient {
   ]) => _execute<dynamic>(
     source: "select_$tableName",
     action: () async {
-      if (options.countOnly) {
-        dynamic countQuery = _supabase.from(tableName).select(kFid);
-        for (final header in options.headers.entries) {
-          countQuery = countQuery.setHeader(header.key, header.value);
+      dynamic _applyHeaders(dynamic query) {
+        final headers = {
+          if (options.forceSelect) "x-force-refresh": "1",
+          ...options.headers,
+        };
+        for (final header in headers.entries) {
+          query = query.setHeader(header.key, header.value);
         }
+        return query;
+      }
+
+      if (options.countOnly) {
+        dynamic countQuery = _applyHeaders(
+          _supabase.from(tableName).select(kFid),
+        );
         final res = await countQuery.count(CountOption.exact);
         _logTraffic(
           source: "select_${tableName}_count",
@@ -503,10 +513,9 @@ class SupabaseService extends DatabaseClient {
         return res.count;
       }
 
-      dynamic query = _supabase.from(tableName).select(options.select);
-      for (final header in options.headers.entries) {
-        query = query.setHeader(header.key, header.value);
-      }
+      dynamic query = _applyHeaders(
+        _supabase.from(tableName).select(options.select),
+      );
       query = _applyFilters(query, options.filters);
 
       if (options.orFilters.isNotEmpty) {
