@@ -59,6 +59,7 @@ class DynamicIsland extends StatefulWidget {
     this.maxExpandedHeight,
     this.maxExpandedWidth = 560,
     this.onExpansionChanged,
+    this.trackPresence = true,
   });
 
   final Widget compact;
@@ -76,10 +77,17 @@ class DynamicIsland extends StatefulWidget {
   final double maxExpandedWidth;
   final ValueChanged<bool>? onExpansionChanged;
 
+  /// Whether this island counts as the current page's island. Set to false
+  /// for the fallback notification island so it does not count itself.
+  final bool trackPresence;
+
   /// App-wide activity (network requests, for example). While it is true
   /// every island plays the default loading animation, even when its own
   /// [isLoading] is false, so all loading shows in one place.
   static ValueListenable<bool>? activity;
+
+  /// Number of islands on the currently visible route.
+  static final ValueNotifier<int> _activeIslands = ValueNotifier(0);
 
   /// The controller of the closest enclosing island, or null.
   static DynamicIslandController? maybeOf(BuildContext context) =>
@@ -147,6 +155,8 @@ class _DynamicIslandState extends State<DynamicIsland>
   bool _showExpanded = false;
   bool _reduceMotion = false;
   bool _activityRebuildScheduled = false;
+  bool _routeIsCurrent = true;
+  bool _presenceRegistered = false;
 
   DynamicIslandController get _controller =>
       widget.controller ?? (_internalController ??= DynamicIslandController());
@@ -189,11 +199,32 @@ class _DynamicIslandState extends State<DynamicIsland>
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     _syncEffects();
 
+    _routeIsCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    _syncPresence();
+
     final signal = DynamicIslandCollapseScope.maybeOf(context);
     if (signal != _collapseSignal) {
       _collapseSignal?.removeListener(_onCollapseSignal);
       _collapseSignal = signal?..addListener(_onCollapseSignal);
     }
+  }
+
+  void _syncPresence() {
+    final active = widget.trackPresence && _routeIsCurrent;
+    if (active == _presenceRegistered) return;
+    _presenceRegistered = active;
+    _changeActiveIslands(active ? 1 : -1);
+  }
+
+  void _changeActiveIslands(int delta) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DynamicIsland._activeIslands.value += delta;
+      });
+      return;
+    }
+    DynamicIsland._activeIslands.value += delta;
   }
 
   @override
@@ -211,11 +242,16 @@ class _DynamicIslandState extends State<DynamicIsland>
         if (mounted) _controller.collapse();
       });
     }
+    if (oldWidget.trackPresence != widget.trackPresence) _syncPresence();
     _syncEffects();
   }
 
   @override
   void dispose() {
+    if (_presenceRegistered) {
+      _presenceRegistered = false;
+      _changeActiveIslands(-1);
+    }
     _idleTimer?.cancel();
     DynamicIsland.activity?.removeListener(_onActivityChanged);
     _collapseSignal?.removeListener(_onCollapseSignal);
@@ -317,6 +353,14 @@ class _DynamicIslandState extends State<DynamicIsland>
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<IslandNotice?>(
+      valueListenable: islandNotice,
+      builder: (context, notice, _) =>
+          _buildIsland(context, _routeIsCurrent ? notice : null),
+    );
+  }
+
+  Widget _buildIsland(BuildContext context, IslandNotice? notice) {
     final style = _activeStyle;
     final loadingColor = widget.loadingColor ?? context.primary;
     final textColor = context.text;
@@ -332,7 +376,12 @@ class _DynamicIslandState extends State<DynamicIsland>
       // Pages keep their summaries short; if one is still too long the end
       // fades out instead of showing an ellipsis.
       overflow: TextOverflow.fade,
-      child: IconTheme.merge(data: iconTheme, child: widget.compact),
+      child: IconTheme.merge(
+        data: iconTheme,
+        child: notice == null
+            ? widget.compact
+            : _IslandNoticeLabel(notice: notice),
+      ),
     );
     if (style == DynamicIslandLoadingStyle.wave) {
       compact = Row(
@@ -1214,5 +1263,103 @@ class _RenderIslandFrame extends RenderBox
     final expanded = _expanded;
     if (expanded != null && _contentOpacity > 0 && hit(expanded)) return true;
     return hit(_compact) || hit(_background);
+  }
+}
+
+class _IslandNoticeLabel extends StatelessWidget {
+  const _IslandNoticeLabel({required this.notice});
+
+  final IslandNotice notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (notice.type) {
+      MessageType.error => context.error,
+      MessageType.success => context.success,
+      MessageType.warning => context.warning,
+      MessageType.info => context.text,
+    };
+    final icon =
+        notice.icon ??
+        switch (notice.type) {
+          MessageType.error => LucideIcons.circleX,
+          MessageType.success => LucideIcons.circleCheck,
+          MessageType.warning => LucideIcons.alertTriangle,
+          MessageType.info => LucideIcons.info,
+        };
+    return DynamicIslandLabel(icon: icon, label: notice.message, color: color);
+  }
+}
+
+/// Renders notices in a floating island when the current page has no island
+/// of its own. Pages with an island show the notice inside that island.
+class IslandNotificationOverlay extends StatefulWidget {
+  const IslandNotificationOverlay({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<IslandNotificationOverlay> createState() =>
+      _IslandNotificationOverlayState();
+}
+
+class _IslandNotificationOverlayState extends State<IslandNotificationOverlay> {
+  @override
+  void dispose() {
+    hideMessage();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final statusBarHeight = MediaQuery.of(context).padding.top;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([
+                islandNotice,
+                DynamicIsland._activeIslands,
+              ]),
+              builder: (context, _) {
+                final showFallback =
+                    islandNotice.value != null &&
+                    DynamicIsland._activeIslands.value == 0;
+                if (!showFallback) return const SizedBox.shrink();
+                return SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      vertical: statusBarHeight == 0
+                          ? kDefaultPadding
+                          : kSmallPadding,
+                      horizontal: kDefaultPadding,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: const Material(
+                          type: MaterialType.transparency,
+                          child: DynamicIsland(
+                            compact: SizedBox.shrink(),
+                            trackPresence: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

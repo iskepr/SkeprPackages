@@ -1,14 +1,31 @@
 import "dart:async";
 
 import "package:flutter/material.dart";
-import "package:skepr_ui/skepr_ui.dart";
-
-export "package:toastification/toastification.dart";
 
 enum MessageType { info, success, warning, error }
 
-ToastificationItem? _activeToast;
+/// A notice rendered by [DynamicIsland], or by the fallback overlay on pages
+/// without one.
+@immutable
+class IslandNotice {
+  const IslandNotice({required this.message, required this.type, this.icon});
+
+  final String message;
+  final MessageType type;
+  final IconData? icon;
+}
+
+/// The notice every island currently listens to.
+final ValueNotifier<IslandNotice?> islandNotice = ValueNotifier(null);
+
+IslandNotice? _transientNotice;
+IslandNotice? _persistentNotice;
 Timer? _debounceTimer;
+Timer? _hideTimer;
+
+void _publish() {
+  islandNotice.value = _transientNotice ?? _persistentNotice;
+}
 
 void showMessage(
   String msg, {
@@ -30,73 +47,35 @@ void showMessage(
   _debounceTimer?.cancel();
 
   _debounceTimer = Timer(const Duration(milliseconds: 50), () {
-    final context = SkeprMaterial.currentContext;
-    if (context == null || !context.mounted) {
-      debugPrint("[showMessage] dropped, no mounted context: $msg");
-      return;
-    }
-
-    final bgColor = switch (resolved) {
-      MessageType.error => context.error,
-      MessageType.success => context.success,
-      MessageType.warning => context.warning,
-      MessageType.info => context.background,
-    };
-
-    final finalIcon =
-        icon ??
-        switch (resolved) {
-          MessageType.error => LucideIcons.circleX,
-          MessageType.success => LucideIcons.circleCheck,
-          MessageType.warning => LucideIcons.alertTriangle,
-          MessageType.info => null,
-        };
-
-    try {
-      if (_activeToast != null) {
-        toastification.dismiss(_activeToast!, showRemoveAnimation: false);
-        _activeToast = null;
-      }
-      toastification.dismissAll(delayForAnimation: false);
-
-      _activeToast = toastification.show(
-        context: context,
-        type: switch (resolved) {
-          MessageType.error => ToastificationType.error,
-          MessageType.success => ToastificationType.success,
-          MessageType.warning => ToastificationType.warning,
-          MessageType.info => ToastificationType.info,
-        },
-        style: ToastificationStyle.fillColored,
-        alignment: Alignment.topCenter,
-        title: Text(msg, style: const TextStyle(color: Colors.white)),
-        icon: finalIcon != null ? Icon(finalIcon, color: Colors.white) : null,
-        showIcon: finalIcon != null,
-        backgroundColor: bgColor,
-        foregroundColor: Colors.white,
-        autoCloseDuration: isPersistent
-            ? const Duration(days: 365)
-            : const Duration(seconds: 3),
-        borderRadius: BorderRadius.circular(kCircleBorderRadius),
-        sizeConstraints: const BoxConstraints(),
-        padding: const EdgeInsets.symmetric(
-          horizontal: kMediumPadding,
-          vertical: kSmallPadding,
-        ),
-        showProgressBar: false,
-        closeButtonShowType: CloseButtonShowType.none,
-      );
-    } catch (e) {
-      debugPrint("[showMessage] toast unavailable: $e");
-    }
+    _hideTimer?.cancel();
+    _transientNotice = IslandNotice(message: msg, type: resolved, icon: icon);
+    _publish();
+    if (isPersistent) return;
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      _transientNotice = null;
+      _publish();
+    });
   });
+}
+
+/// Sets a persistent status (for example the offline connection state) that
+/// stays visible until cleared or replaced. Transient messages temporarily
+/// cover it, then it returns.
+void setIslandStatus(
+  String? message, {
+  MessageType type = MessageType.error,
+  IconData? icon,
+}) {
+  _persistentNotice = message == null
+      ? null
+      : IslandNotice(message: message, type: type, icon: icon);
+  _publish();
 }
 
 void hideMessage() {
   _debounceTimer?.cancel();
-  if (_activeToast != null) {
-    toastification.dismiss(_activeToast!, showRemoveAnimation: false);
-    _activeToast = null;
-  }
-  toastification.dismissAll(delayForAnimation: false);
+  _hideTimer?.cancel();
+  _transientNotice = null;
+  _persistentNotice = null;
+  _publish();
 }
