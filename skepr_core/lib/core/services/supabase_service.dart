@@ -491,11 +491,10 @@ class SupabaseService extends DatabaseClient {
     source: "select_$tableName",
     action: () async {
       if (options.countOnly) {
-        dynamic countQuery = _supabase.from(tableName).select(kFid);
-        for (final header in options.headers.entries) {
-          countQuery = countQuery.setHeader(header.key, header.value);
-        }
-        final res = await countQuery.count(CountOption.exact);
+        final res = await _supabase
+            .from(tableName)
+            .select(kFid)
+            .count(CountOption.exact);
         _logTraffic(
           source: "select_${tableName}_count",
           receivedData: {"count": res.count},
@@ -504,9 +503,6 @@ class SupabaseService extends DatabaseClient {
       }
 
       dynamic query = _supabase.from(tableName).select(options.select);
-      for (final header in options.headers.entries) {
-        query = query.setHeader(header.key, header.value);
-      }
       query = _applyFilters(query, options.filters);
 
       if (options.orFilters.isNotEmpty) {
