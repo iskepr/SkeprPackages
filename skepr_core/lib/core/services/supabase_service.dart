@@ -1,7 +1,8 @@
 import "dart:async";
+import "dart:convert";
 import "dart:math";
 
-import "package:flutter/material.dart";
+import "package:flutter/foundation.dart";
 import "package:skepr_core/local.dart";
 import "package:skepr_core/skepr_core.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
@@ -67,12 +68,75 @@ String _joinSubFilters(List<QueryFilter> filters) =>
 String _formatInList(dynamic value) =>
     value is Iterable ? "(${value.join(',')})" : "($value)";
 
+String formatBytes(int bytes) {
+  if (bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
+  var value = bytes.toDouble();
+  var i = 0;
+
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+
+  return "${i == 0 ? value.toInt() : value.toStringAsFixed(1)} ${units[i]}";
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Supabase implementation of DatabaseClient.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class SupabaseService extends DatabaseClient {
   static SupabaseClient get _supabase => Supabase.instance.client;
+
+  // ── Debug traffic tracking (debug builds only) ───────────────────────────
+
+  static int _sessionInBytes = 0;
+  static int _sessionOutBytes = 0;
+
+  static int _estimateJsonBytes(dynamic data) {
+    if (data == null) return 0;
+    try {
+      if (data is String) return utf8.encode(data).length;
+      return utf8.encode(jsonEncode(data)).length;
+    } catch (_) {
+      return utf8.encode(data.toString()).length;
+    }
+  }
+
+  static void _logTraffic({
+    required String source,
+    dynamic sentData,
+    dynamic receivedData,
+    String? extra,
+  }) {
+    if (!kDebugMode) return;
+
+    final outBytes = sentData != null ? _estimateJsonBytes(sentData) : 0;
+    final inBytes = receivedData != null ? _estimateJsonBytes(receivedData) : 0;
+
+    _sessionOutBytes += outBytes;
+    _sessionInBytes += inBytes;
+
+    final parts = <String>[
+      if (sentData != null) "OUT: ${formatBytes(outBytes)}",
+      if (receivedData != null) "IN: ${formatBytes(inBytes)}",
+    ];
+    if (parts.isEmpty) return;
+
+    final rowsInfo = receivedData is List
+        ? " (${receivedData.length} rows)"
+        : "";
+    final extraInfo = extra != null ? " | $extra" : "";
+    final totals =
+        "TOTAL IN: ${formatBytes(_sessionInBytes)} / OUT: ${formatBytes(_sessionOutBytes)}";
+
+    if (5 > 10) {
+      debugPrint(
+        "[egress][$source] ${parts.join(' | ')}$rowsInfo$extraInfo | $totals",
+      );
+    }
+  }
 
   // ── Retry / JWT ──────────────────────────────────────────────────────────
 
@@ -314,6 +378,12 @@ class SupabaseService extends DatabaseClient {
       final response = await NetworkActivity.track(
         _supabase.functions.invoke(name, body: body),
       );
+      _logTraffic(
+        source: "function_$name",
+        sentData: body,
+        receivedData: response.data,
+        extra: "status: ${response.status}",
+      );
       return {"status": response.status, "data": response.data};
     } on FunctionException catch (e, t) {
       showError(e, "function_$name", stackTrace: t);
@@ -330,7 +400,18 @@ class SupabaseService extends DatabaseClient {
   Future<dynamic> rpc(String functionName, {Map<String, dynamic>? params}) =>
       _execute<dynamic>(
         source: "rpc_$functionName",
-        action: () => _supabase.rpc(functionName, params: params ?? const {}),
+        action: () async {
+          final res = await _supabase.rpc(
+            functionName,
+            params: params ?? const {},
+          );
+          _logTraffic(
+            source: "rpc_$functionName",
+            sentData: params,
+            receivedData: res,
+          );
+          return res;
+        },
       );
 
   // ── CRUD ─────────────────────────────────────────────────────────────────
@@ -354,11 +435,17 @@ class SupabaseService extends DatabaseClient {
         query = _applyFilters(query, filters);
       }
       if (select == null) {
-        await query; // ← تنفيذ فعلي
+        await query;
+        _logTraffic(source: "insert_$tableName", sentData: data);
         return null;
       }
       query = query.select(select);
       final res = await (single ? query.single() : query);
+      _logTraffic(
+        source: "insert_$tableName",
+        sentData: data,
+        receivedData: res,
+      );
       return single ? res : List<T>.from(res);
     },
   );
@@ -382,10 +469,16 @@ class SupabaseService extends DatabaseClient {
           .upsert(data, onConflict: onConflict?.join(","));
       if (select == null) {
         await query;
+        _logTraffic(source: "upsert_$tableName", sentData: data);
         return null;
       }
       query = query.select(select);
       final res = await (single ? query.single() : query);
+      _logTraffic(
+        source: "upsert_$tableName",
+        sentData: data,
+        receivedData: res,
+      );
       return single ? res : List<T>.from(res);
     },
   );
@@ -402,6 +495,10 @@ class SupabaseService extends DatabaseClient {
             .from(tableName)
             .select(kFid)
             .count(CountOption.exact);
+        _logTraffic(
+          source: "select_${tableName}_count",
+          receivedData: {"count": res.count},
+        );
         return res.count;
       }
 
@@ -427,9 +524,23 @@ class SupabaseService extends DatabaseClient {
         query = query.limit(options.limit!);
       }
 
-      if (options.single) return await query.single();
-      if (options.maybeSingle) return await query.maybeSingle();
-      return List<T>.from(await query);
+      final dynamic res;
+      if (options.single) {
+        res = await query.single();
+      } else if (options.maybeSingle) {
+        res = await query.maybeSingle();
+      } else {
+        res = await query;
+      }
+
+      _logTraffic(
+        source: "select_$tableName",
+        receivedData: res,
+        extra: "cols: ${options.select}",
+      );
+
+      if (options.single || options.maybeSingle) return res;
+      return List<T>.from(res);
     },
   );
 
@@ -445,11 +556,17 @@ class SupabaseService extends DatabaseClient {
     source: "update_$tableName",
     userMessage: userMessage,
     onSuccess: onSuccess == null ? null : (_) => onSuccess(),
-    action: () {
+    action: () async {
       dynamic query = _supabase.from(tableName).update(data);
       query = _applyFilters(query, filters);
       if (select != null) query = query.select(select);
-      return query;
+      final res = await query;
+      _logTraffic(
+        source: "update_$tableName",
+        sentData: data,
+        receivedData: select != null ? res : null,
+      );
+      return res;
     },
   );
 
@@ -463,14 +580,21 @@ class SupabaseService extends DatabaseClient {
     await _execute<dynamic>(
       source: "delete_$tableName",
       onSuccess: onSuccess == null ? null : (r) => onSuccess(r),
-      action: () {
-        final base = isRealDelete
-            ? _supabase.from(tableName).delete()
-            : _supabase.from(tableName).update({
+      action: () async {
+        final payload = isRealDelete
+            ? null
+            : {
                 kFisDeleted: true,
                 kFupdatedAt: DateTime.now().toIso8601String(),
-              });
-        return _applyFilters(base, filters);
+              };
+        final base = isRealDelete
+            ? _supabase.from(tableName).delete()
+            : _supabase.from(tableName).update(payload!);
+        final res = await _applyFilters(base, filters);
+        if (payload != null) {
+          _logTraffic(source: "delete_soft_$tableName", sentData: payload);
+        }
+        return res;
       },
     );
     return true;
