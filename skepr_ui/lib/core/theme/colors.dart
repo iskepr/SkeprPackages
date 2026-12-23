@@ -5,28 +5,58 @@ const String kFontsPath = "assets/fonts/";
 const String kMainFont = "MiSans";
 
 // Fonts Size
+///  = 12
 const double kSoSmallFont = 12;
+
+///  = 14
 const double kSmallFont = 14;
+
+///  = 16
 const double kMediumFont = 16;
+
+///  = 20
 const double kLargeFont = 20;
+
+///  = 24
 const double kSoLargeFont = 24;
 
 // Paddings
+///  = 5
 const double kSmallPadding = 5;
+
+/// = 10
 const double kMediumPadding = 10;
+
+///  = 15
 const double kLargePadding = 15;
+
+///  = 20
 const double kDefaultPadding = 20;
 
 // Border Radius
+///  = 15
 const double kSoSmallBorderRadius = 15;
+
+///  = 26
 const double kSmallBorderRadius = 26;
+
+///  = 30
 const double kMediumBorderRadius = 30;
+
+///  = 50
 const double kLargeBorderRadius = 50;
+
+///  = 100
 const double kCircleBorderRadius = 100;
 
 // Animations Durations & Curves
+///  = 200ms
 const Duration kAnimationFasterDuration = Duration(milliseconds: 200);
+
+///  = 350ms
 const Duration kAnimationDuration = Duration(milliseconds: 350);
+
+///  = 500ms
 const Duration kAnimationSlowerDuration = Duration(milliseconds: 500);
 
 const Curve kCurveEaseInOut = Curves.easeInOut;
