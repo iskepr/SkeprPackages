@@ -215,7 +215,6 @@ class _OptionsSelectorState extends State<OptionsSelector> {
         icon: icon,
         size: kSoLargeFont,
         hideText: widget.isExpanded && _hasAnySelection && !isSelected,
-        markdown: option.contains("\$"),
         disabled: widget.disabled,
         maxLines: 100,
         color: isSelected

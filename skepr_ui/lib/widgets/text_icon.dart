@@ -34,6 +34,8 @@ class TextIcon extends StatefulWidget {
   final bool? withBG;
   final void Function()? onPressed, onLongPress;
 
+  bool get isMarkdown => markdown || SkeprMarkdown.latexRegex.hasMatch(title);
+
   @override
   State<TextIcon> createState() => _TextIconState();
 }
@@ -127,11 +129,12 @@ class _TextIconState extends State<TextIcon> {
                     padding: EdgeInsetsDirectional.only(
                       start: widget.size * 0.3,
                     ),
-                    child: widget.markdown
+                    child: widget.isMarkdown
                         ? SkeprMarkdown(
                             widget.title,
                             padding: EdgeInsets.zero,
                             color: widget.color,
+                            selectable: false,
                             mathBgBox: false,
                             maxWidth:
                                 MediaQuery.sizeOf(context).width -

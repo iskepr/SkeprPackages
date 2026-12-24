@@ -13,10 +13,12 @@ class SectionHeader extends StatelessWidget {
     this.listItems = const [],
   });
 
-  final Object? title;
+  final dynamic title;
   final bool bigTitle, centerTitle, markdown, isLoading;
   final List<SectionHeaderButton> actionButtons;
   final List listItems;
+
+  bool get isMarkdown => markdown || SkeprMarkdown.latexRegex.hasMatch(title);
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +122,7 @@ class SectionHeader extends StatelessWidget {
         Flexible(
           fit: bigTitle ? FlexFit.tight : FlexFit.loose,
           child: title is String
-              ? (markdown
+              ? (isMarkdown
                     ? SkeprMarkdown(
                         title as String,
                         centerContent: centerTitle,

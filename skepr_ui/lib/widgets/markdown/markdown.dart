@@ -84,6 +84,13 @@ class SkeprMarkdown extends StatefulWidget {
     return work;
   }
 
+  static final RegExp latexRegex = RegExp(
+    r"(?<!\\)\$\$[\s\S]+?(?<!\\)\$\$" // $$...$$
+    r"|(?<!\\)\$(?!\$|\s)(?:\\.|[^$\\\n])+?(?<!\\|\s|\$)\$(?!\$)" // $...$
+    r"|\\\([\s\S]+?\\\)" // \(...\)
+    r"|\\\[[\s\S]+?\\\]", // \[...\]
+  );
+
   static final List<md.BlockSyntax> _blockSyntaxes = <md.BlockSyntax>[
     _FastBlockMathSyntax(),
   ];
@@ -239,7 +246,7 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
         bgBox: widget.mathBgBox,
         border: mathBorder,
         color: text,
-        fontSize: base,
+        fontSize: base * 1.1,
       ),
     };
 
@@ -255,7 +262,7 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
         color: text,
       ),
       tableBody: TextStyle(fontSize: base - 1, color: text),
-      p: ts(base).copyWith(height: 1.6),
+      p: ts(base),
       strong: ts(base, FontWeight.w600),
       em: ts(base, null, FontStyle.italic),
       del: ts(base).copyWith(decoration: TextDecoration.lineThrough),
@@ -296,6 +303,7 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
 
     final w = MarkdownBody(
       data: data,
+      fitContent: true,
       selectable: false,
       onTapLink: widget.onTapLink,
       blockSyntaxes: SkeprMarkdown._blockSyntaxes,
@@ -367,9 +375,12 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
 
     if (section.header.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 8.0),
+        padding: index < _sections.length - 1
+            ? const EdgeInsets.only(bottom: 8.0)
+            : EdgeInsets.zero,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (section.body.isNotEmpty) _md(section.body),
             for (int j = 0; j < section.subSections.length; j++)
@@ -420,7 +431,6 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
             ),
           ),
         ),
-
         if (isExpanded) ...[
           if (section.body.isNotEmpty) _md(section.body),
           for (int j = 0; j < section.subSections.length; j++)
@@ -474,7 +484,7 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
               child: Directionality(
                 textDirection: _direction,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     for (int i = 0; i < _sections.length; i++)
@@ -677,11 +687,7 @@ Widget _buildMixedMath({
             physics: const BouncingScrollPhysics(),
             child: math,
           )
-        : FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: math,
-          );
+        : math;
   } else {
     final parts = _splitTex(tex);
     content = Text.rich(
@@ -754,15 +760,10 @@ class _InlineMathBuilder extends MarkdownElementBuilder {
     return Text.rich(
       TextSpan(
         children: [
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: inline,
-            ),
-          ),
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: inline),
         ],
       ),
+      textDirection: TextDirection.ltr,
     );
   }
 }
