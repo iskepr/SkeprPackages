@@ -13,6 +13,7 @@ class TextF extends StatefulWidget {
     this.focusNode,
     this.maxLength,
     this.maxLines = 1,
+    this.autofocus = false,
     required this.isPass,
     required this.hasBorder,
     required this.wBG,
@@ -39,6 +40,7 @@ class TextF extends StatefulWidget {
   final FocusNode? focusNode;
   final int? maxLength;
   final int? maxLines;
+  final bool autofocus;
   final bool isPass, hasBorder, desabled;
   final bool wBG;
   final Color? bg;
@@ -176,7 +178,7 @@ class _TextFState extends State<TextF> {
                         inputFormatters: f?.inputFormatters,
                         readOnly: f?.readOnly ?? false,
                         showCursor: f?.showCursor,
-                        autofocus: f?.autofocus ?? false,
+                        autofocus: f?.autofocus ?? widget.autofocus,
                         autocorrect: f?.autocorrect ?? true,
                         enableSuggestions: f?.enableSuggestions ?? true,
                         cursorWidth: f?.cursorWidth ?? 2.0,

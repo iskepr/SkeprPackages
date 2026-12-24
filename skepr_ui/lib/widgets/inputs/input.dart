@@ -17,6 +17,7 @@ class Input extends StatefulWidget {
     this.controller,
     this.validate,
     this.type = InputType.text,
+    this.autofocus = false,
     this.bg,
     this.minLength,
     this.maxLength,
@@ -60,6 +61,7 @@ class Input extends StatefulWidget {
   final int? maxLines;
   final double valueDouble;
   final InputType type;
+  final bool autofocus;
   final bool isPass, hasBorder;
   final bool? whiteBG;
   final bool disabled;
@@ -81,11 +83,42 @@ class Input extends StatefulWidget {
 
 class _InputState extends State<Input> {
   bool whiteBG = true;
+  late TextEditingController _controller;
+  bool _ownsController = false;
 
   @override
   void initState() {
     super.initState();
     whiteBG = widget.whiteBG ?? !widget.hasBorder;
+    _updateController();
+  }
+
+  @override
+  void didUpdateWidget(covariant Input oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _updateController();
+    } else if (_ownsController && oldWidget.value != widget.value) {
+      _controller.text = widget.value ?? "";
+    }
+  }
+
+  void _updateController() {
+    if (_ownsController) _controller.dispose();
+    final controller = widget.controller;
+    if (controller == null) {
+      _controller = TextEditingController(text: widget.value ?? "");
+      _ownsController = true;
+    } else {
+      _controller = controller;
+      _ownsController = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) _controller.dispose();
+    super.dispose();
   }
 
   InputDecoration _decoration() {
@@ -136,7 +169,8 @@ class _InputState extends State<Input> {
     }
 
     return TextF(
-      controller: widget.controller!,
+      controller: _controller,
+      autofocus: widget.autofocus,
       isPass: widget.isPass,
       hasBorder: widget.hasBorder,
       wBG: whiteBG,
@@ -150,7 +184,7 @@ class _InputState extends State<Input> {
       disableButton: widget.disableButton,
       focusNode: widget.focusNode,
       maxLength: widget.maxLength,
-      maxLines: widget.type == InputType.textArea ? null : 1,
+      maxLines: widget.type == InputType.textArea ? widget.maxLines : 1,
       onChanged: widget.onChanged,
       onSubmite: widget.onSubmite,
       onSubmitted: widget.onSubmitted,
