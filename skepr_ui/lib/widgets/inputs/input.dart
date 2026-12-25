@@ -156,45 +156,49 @@ class _InputState extends State<Input> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.type == InputType.select) {
-      return SelectInput(
-        whiteBG: whiteBG,
-        hasBorder: widget.hasBorder,
-        title: widget.labelText!,
-        value: widget.value,
-        items: widget.items!,
-        onChanged: widget.onChanged!,
-        validator: widget.validate,
-      );
-    }
+    switch (widget.type) {
+      case .select:
+        return SelectInput(
+          whiteBG: whiteBG,
+          hasBorder: widget.hasBorder,
+          title: widget.labelText!,
+          value: widget.value,
+          items: widget.items!,
+          onChanged: widget.onChanged!,
+          validator: widget.validate,
+        );
 
-    return TextF(
-      controller: _controller,
-      autofocus: widget.autofocus,
-      isPass: widget.isPass,
-      hasBorder: widget.hasBorder,
-      wBG: whiteBG,
-      bg: widget.bg,
-      margin: widget.margin,
-      textAlign: widget.textAlign,
-      decoration: _decoration(),
-      desabled: widget.disabled,
-      validate: widget.validate,
-      withButton: widget.withButton,
-      disableButton: widget.disableButton,
-      focusNode: widget.focusNode,
-      maxLength: widget.maxLength,
-      maxLines: widget.type == InputType.textArea ? widget.maxLines : 1,
-      onChanged: widget.onChanged,
-      onSubmite: widget.onSubmite,
-      onSubmitted: widget.onSubmitted,
-      onTap: widget.onTap,
-      type: widget.type,
-      keyType: widget.keyType,
-      autofillHints: widget.autofillHints,
-      actionButtons: widget.actionButtons,
-      contentInsertionConfiguration: widget.contentInsertionConfiguration,
-      field: widget.field,
-    );
+      case .text:
+      case .textArea:
+      default:
+        return TextF(
+          controller: _controller,
+          autofocus: widget.autofocus,
+          isPass: widget.isPass,
+          hasBorder: widget.hasBorder,
+          wBG: whiteBG,
+          bg: widget.bg,
+          margin: widget.margin,
+          textAlign: widget.textAlign,
+          decoration: _decoration(),
+          desabled: widget.disabled,
+          validate: widget.validate,
+          withButton: widget.withButton,
+          disableButton: widget.disableButton,
+          focusNode: widget.focusNode,
+          maxLength: widget.maxLength,
+          maxLines: widget.type == InputType.textArea ? widget.maxLines : 1,
+          onChanged: widget.onChanged,
+          onSubmite: widget.onSubmite,
+          onSubmitted: widget.onSubmitted,
+          onTap: widget.onTap,
+          type: widget.type,
+          keyType: widget.keyType,
+          autofillHints: widget.autofillHints,
+          actionButtons: widget.actionButtons,
+          contentInsertionConfiguration: widget.contentInsertionConfiguration,
+          field: widget.field,
+        );
+    }
   }
 }

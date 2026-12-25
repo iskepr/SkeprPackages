@@ -676,18 +676,19 @@ Widget _buildMixedMath({
     ),
   );
 
+  final innerPadding = display
+      ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
+      : const EdgeInsets.symmetric(horizontal: 5, vertical: 1);
+
   Widget content;
 
   if (!_arabicChar.hasMatch(tex)) {
-    // ماث عادي من غير عربي
-    final math = mathWidget(tex);
-    content = display
-        ? SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: math,
-          )
-        : math;
+    content = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: bgBox ? innerPadding : EdgeInsets.zero,
+      child: mathWidget(tex),
+    );
   } else {
     final parts = _splitTex(tex);
     content = Text.rich(
@@ -698,7 +699,11 @@ Widget _buildMixedMath({
             if (p.isMath)
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
-                child: mathWidget(p.text),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: mathWidget(p.text),
+                ),
               )
             else
               TextSpan(text: p.text),
@@ -707,6 +712,10 @@ Widget _buildMixedMath({
       textDirection: SkeprMarkdown.getAutoDirection(tex),
       textAlign: display ? TextAlign.center : TextAlign.start,
     );
+
+    if (bgBox) {
+      content = Padding(padding: innerPadding, child: content);
+    }
   }
 
   if (bgBox) {
@@ -716,14 +725,10 @@ Widget _buildMixedMath({
         borderRadius: BorderRadius.circular(display ? 8 : 6),
         border: Border.all(color: border, width: 0.8),
       ),
-      child: Padding(
-        padding: display
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
-            : const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-        child: content,
-      ),
+      child: content,
     );
   }
+
   return content;
 }
 
