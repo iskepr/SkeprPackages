@@ -71,13 +71,20 @@ class SkeprMarkdown extends StatefulWidget {
       return "\x00IC${protected.length - 1}\x00";
     });
 
+    // حماية الماث زي الكود: أوامر زي \notin و\times بتبدأ بـ \n و\t
+    // الحرفية، وفك الهروب من غير حماية بيكسرها.
+    work = work.replaceAllMapped(latexRegex, (m) {
+      protected.add(m.group(0)!);
+      return "\x00MT${protected.length - 1}\x00";
+    });
+
     work = work
         .replaceAll(r"\r\n", "\n")
         .replaceAll(r"\n", "\n")
         .replaceAll(r"\t", "\t");
 
     work = work.replaceAllMapped(
-      RegExp(r"\x00(CB|IC)(\d+)\x00"),
+      RegExp(r"\x00(CB|IC|MT)(\d+)\x00"),
       (m) => protected[int.parse(m.group(2)!)],
     );
 

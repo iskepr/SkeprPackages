@@ -13,6 +13,7 @@ class OptionsSelector extends StatefulWidget {
 
   final bool disabled;
   final bool isExpanded;
+  final bool isVertical;
   final Map<int, Color>? activeColors;
   final Map<int, IconData>? activeIcons;
 
@@ -26,6 +27,7 @@ class OptionsSelector extends StatefulWidget {
     this.multiSelect = false,
     this.disabled = false,
     this.isExpanded = false,
+    this.isVertical = false,
     this.activeColors,
     this.activeIcons,
   }) : assert(
@@ -109,6 +111,16 @@ class _OptionsSelectorState extends State<OptionsSelector> {
   @override
   Widget build(BuildContext context) {
     if (widget.options.isEmpty) return const SizedBox.shrink();
+
+    if (widget.isVertical) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: kSmallPadding,
+        children: [
+          for (int i = 0; i < widget.options.length; i++) _buildOption(i),
+        ],
+      );
+    }
 
     if (widget.isExpanded) {
       return Row(
@@ -195,8 +207,10 @@ class _OptionsSelectorState extends State<OptionsSelector> {
   Widget _buildOption(int index) {
     final isSelected = _isSelected(index);
     final option = widget.options[index];
-    final accent = widget.activeColors?[index] ?? context.primary;
-    final bgColor = isSelected ? accent : context.foreground;
+    final activeColor = widget.activeColors?[index];
+    final accent = activeColor ?? context.primary;
+    final isHighlighted = isSelected || activeColor != null;
+    final bgColor = isHighlighted ? accent : context.foreground;
     final icon = widget.activeIcons?[index] ?? LucideIcons.dot;
 
     return AnimatedContainer(
@@ -207,17 +221,21 @@ class _OptionsSelectorState extends State<OptionsSelector> {
         horizontal: kLargePadding,
       ),
       decoration: BoxDecoration(
-        color: bgColor.withValues(alpha: isSelected ? 0.2 : 1),
+        color: bgColor.withValues(alpha: isHighlighted ? 0.2 : 1),
         borderRadius: BorderRadius.circular(kSmallBorderRadius),
       ),
       child: TextIcon(
         option,
         icon: icon,
         size: kSoLargeFont,
-        hideText: widget.isExpanded && _hasAnySelection && !isSelected,
+        hideText:
+            !widget.isVertical &&
+            widget.isExpanded &&
+            _hasAnySelection &&
+            !isSelected,
         disabled: widget.disabled,
         maxLines: 100,
-        color: isSelected
+        color: isHighlighted
             ? accent
             : !_hasAnySelection
             ? null
