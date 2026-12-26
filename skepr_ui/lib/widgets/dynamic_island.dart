@@ -364,9 +364,8 @@ class _DynamicIslandState extends State<DynamicIsland>
     final style = _activeStyle;
     final loadingColor = widget.loadingColor ?? context.primary;
     final textColor = context.text;
-    final textStyle = DefaultTextStyle.of(
-      context,
-    ).style.copyWith(color: textColor);
+    final textStyle = DefaultTextStyle.of(context).style
+        .copyWith(color: textColor);
     final iconTheme = IconThemeData(color: textColor);
 
     Widget compact = DefaultTextStyle(
@@ -404,7 +403,7 @@ class _DynamicIslandState extends State<DynamicIsland>
                 constraints: BoxConstraints(
                   maxHeight:
                       widget.maxExpandedHeight ??
-                      MediaQuery.sizeOf(context).height * 0.55,
+                      MediaQuery.sizeOf(context).height * 0.7,
                 ),
                 child: SingleChildScrollView(primary: false, child: expanded),
               ),

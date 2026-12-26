@@ -11,6 +11,7 @@ class Button extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.theme = MyButtonTheme.colorful,
+    this.borderRadius,
     this.padding = const EdgeInsets.all(kSmallPadding),
     this.tooltipTitle,
     this.size,
@@ -25,6 +26,7 @@ class Button extends StatelessWidget {
   final IconData? icon;
   final VoidCallback? onPressed;
   final MyButtonTheme theme;
+  final BorderRadiusGeometry? borderRadius;
   final EdgeInsets padding;
   final String? tooltipTitle;
   final double? size;
@@ -60,11 +62,13 @@ class Button extends StatelessWidget {
         color: theme == MyButtonTheme.colorful
             ? effectiveBg.withValues(alpha: 0.5)
             : effectiveBg,
-        borderRadius: BorderRadius.circular(
-          theme == MyButtonTheme.colorful
-              ? kLargeBorderRadius
-              : kSmallBorderRadius,
-        ),
+        borderRadius:
+            borderRadius ??
+            BorderRadius.circular(
+              theme == MyButtonTheme.colorful
+                  ? kLargeBorderRadius
+                  : kSmallBorderRadius,
+            ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: isActionable && !longPress ? onPressed : null,
