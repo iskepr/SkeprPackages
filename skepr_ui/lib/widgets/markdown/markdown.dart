@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
+import "package:flutter/rendering.dart";
 import "package:flutter_markdown_plus/flutter_markdown_plus.dart";
 import "package:flutter_math_fork/flutter_math.dart";
 import "package:markdown/markdown.dart" as md;
@@ -99,6 +100,7 @@ class SkeprMarkdown extends StatefulWidget {
   );
 
   static final List<md.BlockSyntax> _blockSyntaxes = <md.BlockSyntax>[
+    const _TableSyntax(),
     _FastBlockMathSyntax(),
   ];
 
@@ -224,6 +226,10 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
     final codeBg = isDark ? const Color(0xFF161B22) : const Color(0xFFF6F8FA);
     final link = isDark ? const Color(0xFF2F81F7) : const Color(0xFF0969DA);
     final base = widget.fontSize ?? 15.0;
+    final tableFontSize = (base - 2).clamp(11.0, 14.0).toDouble();
+    final headerBg = isDark
+        ? Colors.white.withOpacity(0.045)
+        : Colors.black.withOpacity(0.035);
 
     final mathBg = isDark
         ? Colors.white.withOpacity(0.07)
@@ -255,20 +261,32 @@ class _SkeprMarkdownState extends State<SkeprMarkdown> {
         color: text,
         fontSize: base * 1.1,
       ),
+      "skepr-table": _TableBuilder(
+        border: border,
+        text: text,
+        headerBg: headerBg,
+        codeBg: codeBg,
+        link: link,
+        fontSize: tableFontSize,
+      ),
     };
 
     _sheet = MarkdownStyleSheet.fromTheme(theme).copyWith(
       listIndent: 14,
       orderedListAlign: WrapAlignment.start,
-      tableColumnWidth: const FlexColumnWidth(),
-      tableCellsPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      tableBorder: TableBorder.all(color: border, width: 1),
+      tableColumnWidth: const IntrinsicColumnWidth(),
+      tableCellsPadding: const EdgeInsets.symmetric(
+        horizontal: kSmallPadding + 2,
+        vertical: kSmallPadding,
+      ),
+      tableBorder: TableBorder.all(color: border, width: 0.8),
+      tableVerticalAlignment: TableCellVerticalAlignment.middle,
       tableHead: TextStyle(
         fontWeight: FontWeight.w600,
-        fontSize: base - 1,
+        fontSize: tableFontSize,
         color: text,
       ),
-      tableBody: TextStyle(fontSize: base - 1, color: text),
+      tableBody: TextStyle(fontSize: tableFontSize, color: text),
       p: ts(base),
       strong: ts(base, FontWeight.w600),
       em: ts(base, null, FontStyle.italic),
@@ -668,6 +686,7 @@ Widget _buildMixedMath({
   required bool bgBox,
   required Color bg,
   required Color border,
+  bool scrollable = true,
 }) {
   final textStyle = TextStyle(fontSize: fontSize, color: color);
 
@@ -690,12 +709,15 @@ Widget _buildMixedMath({
   Widget content;
 
   if (!_arabicChar.hasMatch(tex)) {
-    content = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      padding: bgBox ? innerPadding : EdgeInsets.zero,
-      child: mathWidget(tex),
-    );
+    final math = mathWidget(tex);
+    content = scrollable
+        ? SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: bgBox ? innerPadding : EdgeInsets.zero,
+            child: math,
+          )
+        : math;
   } else {
     final parts = _splitTex(tex);
     content = Text.rich(
@@ -706,11 +728,13 @@ Widget _buildMixedMath({
             if (p.isMath)
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: mathWidget(p.text),
-                ),
+                child: scrollable
+                    ? SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: mathWidget(p.text),
+                      )
+                    : mathWidget(p.text),
               )
             else
               TextSpan(text: p.text),
@@ -815,6 +839,335 @@ class _BlockMathBuilder extends MarkdownElementBuilder {
         width: double.infinity,
         child: Align(alignment: Alignment.center, child: content),
       ),
+    );
+  }
+}
+
+class _TableSyntax extends md.BlockSyntax {
+  const _TableSyntax();
+
+  static const md.TableSyntax _delegate = md.TableSyntax();
+
+  @override
+  RegExp get pattern => _delegate.pattern;
+
+  @override
+  bool canEndBlock(md.BlockParser parser) => _delegate.canEndBlock(parser);
+
+  @override
+  bool canParse(md.BlockParser parser) => _delegate.canParse(parser);
+
+  @override
+  md.Node? parse(md.BlockParser parser) {
+    final table = _delegate.parse(parser);
+    if (table == null) return null;
+    return _retag(table);
+  }
+
+  md.Node _retag(md.Node node) {
+    if (node is! md.Element) return node;
+    const tags = <String, String>{
+      "table": "skepr-table",
+      "thead": "skepr-thead",
+      "tbody": "skepr-tbody",
+      "tr": "skepr-tr",
+      "th": "skepr-th",
+      "td": "skepr-td",
+    };
+    final tag = tags[node.tag];
+    if (tag == null) return node;
+    final children = node.children;
+    return md.Element(tag, children?.map(_retag).toList())
+      ..attributes.addAll(node.attributes);
+  }
+}
+
+class _TableBuilder extends MarkdownElementBuilder {
+  _TableBuilder({
+    required this.border,
+    required this.text,
+    required this.headerBg,
+    required this.codeBg,
+    required this.link,
+    required this.fontSize,
+  });
+
+  static const double _minColumnWidth = 56;
+  static const double _maxCellWidth = 280;
+
+  final Color border, text, headerBg, codeBg, link;
+  final double fontSize;
+
+  @override
+  bool isBlockElement() => true;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final rowElements = <md.Element>[];
+    void collectRows(md.Node node) {
+      if (node is! md.Element) return;
+      if (node.tag == "skepr-tr") {
+        rowElements.add(node);
+        return;
+      }
+      for (final child in node.children ?? const <md.Node>[]) {
+        collectRows(child);
+      }
+    }
+
+    collectRows(element);
+    if (rowElements.isEmpty) return const SizedBox.shrink();
+
+    final grid = <List<md.Element>>[];
+    var columnCount = 0;
+    for (final row in rowElements) {
+      final cells = <md.Element>[];
+      for (final child in row.children ?? const <md.Node>[]) {
+        if (child is md.Element &&
+            (child.tag == "skepr-th" || child.tag == "skepr-td")) {
+          cells.add(child);
+        }
+      }
+      if (cells.length > columnCount) columnCount = cells.length;
+      grid.add(cells);
+    }
+    if (columnCount == 0) return const SizedBox.shrink();
+
+    final defaultAlign = Directionality.of(context) == TextDirection.rtl
+        ? TextAlign.right
+        : TextAlign.left;
+    final rows = <TableRow>[
+      for (var r = 0; r < grid.length; r++)
+        TableRow(
+          decoration: r == 0 ? BoxDecoration(color: headerBg) : null,
+          children: [
+            for (var c = 0; c < columnCount; c++)
+              _buildCell(
+                grid[r].length > c ? grid[r][c] : null,
+                isHeader: r == 0,
+                defaultAlign: defaultAlign,
+              ),
+          ],
+        ),
+    ];
+
+    return _ScrollableTable(rows: rows, border: border);
+  }
+
+  Widget _buildCell(
+    md.Element? cell, {
+    required bool isHeader,
+    required TextAlign defaultAlign,
+  }) {
+    final style = TextStyle(
+      fontFamily: kMainFont,
+      fontSize: fontSize,
+      color: text,
+      fontWeight: isHeader ? FontWeight.w600 : FontWeight.w400,
+      height: 1.35,
+    );
+    final textContent = cell?.textContent ?? "";
+    final cellDirection = SkeprMarkdown.getAutoDirection(textContent);
+    final align = switch (cell?.attributes["align"]) {
+      "center" => TextAlign.center,
+      "right" => TextAlign.right,
+      "left" => TextAlign.left,
+      _ => defaultAlign,
+    };
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: _minColumnWidth,
+        maxWidth: _maxCellWidth,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: kSmallPadding + 2,
+          vertical: kSmallPadding,
+        ),
+        child: Text.rich(
+          TextSpan(style: style, children: _inlineSpans(cell?.children, style)),
+          textDirection: cellDirection,
+          textAlign: align,
+        ),
+      ),
+    );
+  }
+
+  List<InlineSpan> _inlineSpans(List<md.Node>? nodes, TextStyle style) {
+    final spans = <InlineSpan>[];
+    for (final node in nodes ?? const <md.Node>[]) {
+      if (node is md.Text) {
+        spans.add(TextSpan(text: node.text, style: style));
+        continue;
+      }
+      if (node is! md.Element) continue;
+
+      if (node.tag == "inline-latex" || node.tag == "display-latex") {
+        final tex = node.textContent;
+        final spacing = RegExp(
+          r"[=+\-*/<>:,;]|\\sum|\\prod|\\int|\\frac",
+        ).allMatches(tex).length;
+        final slack = fontSize * (1.0 + spacing * 0.4);
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: _IntrinsicSlack(
+              slack: slack,
+              child: _buildMixedMath(
+                tex: tex,
+                display: node.tag == "display-latex",
+                color: text,
+                fontSize: fontSize,
+                bgBox: false,
+                bg: Colors.transparent,
+                border: border,
+                scrollable: false,
+              ),
+            ),
+          ),
+        );
+      } else if (node.tag == "br") {
+        spans.add(const TextSpan(text: "\n"));
+      } else {
+        final childStyle = _inlineTagStyle(style, node.tag);
+        if (node.children != null && node.children!.isNotEmpty) {
+          spans.addAll(_inlineSpans(node.children, childStyle));
+        } else if (node.textContent.isNotEmpty) {
+          spans.add(TextSpan(text: node.textContent, style: childStyle));
+        }
+      }
+    }
+    return spans;
+  }
+
+  TextStyle _inlineTagStyle(TextStyle base, String tag) {
+    if (tag == "strong" || tag == "b") {
+      return base.copyWith(fontWeight: FontWeight.w700);
+    }
+    if (tag == "em" || tag == "i") {
+      return base.copyWith(fontStyle: FontStyle.italic);
+    }
+    if (tag == "del" || tag == "s") {
+      return base.copyWith(decoration: TextDecoration.lineThrough);
+    }
+    if (tag == "code") {
+      return base.copyWith(fontFamily: "monospace", backgroundColor: codeBg);
+    }
+    if (tag == "a") {
+      return base.copyWith(color: link, decoration: TextDecoration.underline);
+    }
+    return base;
+  }
+}
+
+class _IntrinsicSlack extends SingleChildRenderObjectWidget {
+  const _IntrinsicSlack({required this.slack, required super.child});
+
+  final double slack;
+
+  @override
+  _RenderIntrinsicSlack createRenderObject(BuildContext context) =>
+      _RenderIntrinsicSlack(slack);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderIntrinsicSlack renderObject,
+  ) {
+    renderObject.slack = slack;
+  }
+}
+
+class _RenderIntrinsicSlack extends RenderProxyBox {
+  _RenderIntrinsicSlack(this._slack);
+
+  double _slack;
+
+  set slack(double value) {
+    if (_slack == value) return;
+    _slack = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      super.computeMinIntrinsicWidth(height) + _slack;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      super.computeMaxIntrinsicWidth(height) + _slack;
+}
+
+class _ScrollableTable extends StatefulWidget {
+  const _ScrollableTable({required this.rows, required this.border});
+
+  final List<TableRow> rows;
+  final Color border;
+
+  @override
+  State<_ScrollableTable> createState() => _ScrollableTableState();
+}
+
+class _ScrollableTableState extends State<_ScrollableTable> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        const radius = BorderRadius.all(Radius.circular(kSoSmallBorderRadius));
+        final table = Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          border: TableBorder(
+            horizontalInside: BorderSide(color: widget.border, width: 0.7),
+            verticalInside: BorderSide(color: widget.border, width: 0.7),
+          ),
+          children: widget.rows,
+        );
+
+        return Scrollbar(
+          controller: _controller,
+          thumbVisibility: true,
+          trackVisibility: true,
+          interactive: true,
+          thickness: kSmallPadding,
+          radius: const Radius.circular(kCircleBorderRadius),
+          notificationPredicate: (notification) =>
+              notification.metrics.axis == Axis.horizontal,
+          child: SingleChildScrollView(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: kSmallPadding),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: viewportWidth),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: widget.border, width: 0.8),
+                ),
+                child: ClipRRect(borderRadius: radius, child: table),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
