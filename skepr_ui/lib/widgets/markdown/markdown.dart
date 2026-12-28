@@ -650,6 +650,16 @@ final RegExp _mathAtom = RegExp(
   r"(?:[\^_](?:\{[^{}]*\}|[A-Za-z0-9]))*",
 );
 
+final RegExp _latexCommand = RegExp(r"\\[a-zA-Z]+");
+final RegExp _latinLetter = RegExp(r"[A-Za-z]");
+
+/// بيرجع true بس لو المعادلة فيها عربي ومفيهاش أي حروف إنجليزية (بعد تجاهل أوامر اللاتكس)
+bool _isAllArabicMath(String tex) {
+  if (!_arabicChar.hasMatch(tex)) return false;
+  final stripped = tex.replaceAll(_latexCommand, "");
+  return !_latinLetter.hasMatch(stripped);
+}
+
 class _TexPart {
   const _TexPart(this.text, this.isMath);
   final String text;
@@ -667,15 +677,42 @@ List<_TexPart> _splitTex(String input) {
     if (m.start > last) {
       parts.add(_TexPart(tex.substring(last, m.start), false));
     }
-    // أي عربي جوه الأقواس بيتلف بـ \text{}
-    final atom = m
-        .group(0)!
-        .replaceAllMapped(_arabicRun, (a) => "\\text{${a.group(0)}}");
+    // الكسر اللي فيه عربي بيترندر يدويًا، فبيفضل خام من غير \text{}
+    final raw = m.group(0)!;
+    final atom = raw.startsWith(r"\frac")
+        ? raw
+        : raw.replaceAllMapped(_arabicRun, (a) => "\\text{${a.group(0)}}");
     parts.add(_TexPart(atom, true));
     last = m.end;
   }
   if (last < tex.length) parts.add(_TexPart(tex.substring(last), false));
   return parts;
+}
+
+/// \frac{بسط}{مقام} فيه عربي -> (البسط، المقام، اللي بعد الكسر)
+(String, String, String)? _arabicFracParts(String t) {
+  final s = t.trim();
+  if (!s.startsWith(r"\frac{") || !_arabicChar.hasMatch(s)) return null;
+  int groupEnd(int open) {
+    var depth = 0;
+    for (var i = open; i < s.length; i++) {
+      if (s[i] == "{") depth++;
+      if (s[i] == "}" && --depth == 0) return i;
+    }
+    return -1;
+  }
+
+  final numEnd = groupEnd(5);
+  if (numEnd < 0 || numEnd + 1 >= s.length || s[numEnd + 1] != "{") {
+    return null;
+  }
+  final denEnd = groupEnd(numEnd + 1);
+  if (denEnd < 0) return null;
+  return (
+    s.substring(6, numEnd),
+    s.substring(numEnd + 2, denEnd),
+    s.substring(denEnd + 1),
+  );
 }
 
 Widget _buildMixedMath({
@@ -690,75 +727,142 @@ Widget _buildMixedMath({
 }) {
   final textStyle = TextStyle(fontSize: fontSize, color: color);
 
-  Widget mathWidget(String t) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Math.tex(
-      t,
-      mathStyle: display ? MathStyle.display : MathStyle.text,
-      textStyle: textStyle,
-      settings: const TexParserSettings(strict: Strict.ignore),
-      onErrorFallback: (_) =>
-          Text(t, style: const TextStyle(color: Colors.red)),
-    ),
-  );
+  Widget mathWidget(String t) {
+    // flutter_math_fork بيعكس العربي جوه \text{} وبيقصه، فالكسر
+    // اللي بسطه أو مقامه عربي بيتبني يدويًا بنص عربي طبيعي
+    final frac = _arabicFracParts(t);
+    if (frac != null) {
+      Widget side(String s) => _buildMixedMath(
+        tex: s,
+        display: false,
+        color: color,
+        fontSize: fontSize,
+        bgBox: false,
+        bg: bg,
+        border: border,
+        scrollable: false,
+      );
+      final fraction = IntrinsicWidth(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: side(frac.$1)),
+            Divider(height: 6, thickness: 1.2, color: color),
+            Center(child: side(frac.$2)),
+          ],
+        ),
+      );
+      // أس أو رمز بعد الكسر يفضل براه، زي \frac{عربي}{2}^{2}
+      if (frac.$3.isEmpty) return fraction;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [fraction, mathWidget(frac.$3)],
+      );
+    }
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Math.tex(
+        t,
+        mathStyle: display ? MathStyle.display : MathStyle.text,
+        textStyle: textStyle,
+        settings: const TexParserSettings(strict: Strict.ignore),
+        onErrorFallback: (_) =>
+            Text(t, style: const TextStyle(color: Colors.red)),
+      ),
+    );
+  }
 
   final innerPadding = display
       ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
       : const EdgeInsets.symmetric(horizontal: 5, vertical: 1);
+
+  final mathDirection = _isAllArabicMath(tex)
+      ? TextDirection.rtl
+      : TextDirection.ltr;
 
   Widget content;
 
   if (!_arabicChar.hasMatch(tex)) {
     final math = mathWidget(tex);
     content = scrollable
-        ? SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            padding: bgBox ? innerPadding : EdgeInsets.zero,
-            child: math,
+        ? Directionality(
+            textDirection: TextDirection.ltr,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: bgBox ? innerPadding : EdgeInsets.zero,
+              child: math,
+            ),
           )
         : math;
   } else {
     final parts = _splitTex(tex);
-    content = Text.rich(
-      TextSpan(
-        style: textStyle,
-        children: [
-          for (final p in parts)
-            if (p.isMath)
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: scrollable
-                    ? SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        child: mathWidget(p.text),
-                      )
-                    : mathWidget(p.text),
-              )
-            else
-              TextSpan(text: p.text),
-        ],
-      ),
-      textDirection: SkeprMarkdown.getAutoDirection(tex),
-      textAlign: display ? TextAlign.center : TextAlign.start,
-    );
 
-    if (bgBox) {
-      content = Padding(padding: innerPadding, child: content);
+    if (scrollable) {
+      content = Directionality(
+        textDirection: mathDirection,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          padding: bgBox ? innerPadding : EdgeInsets.zero,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            textDirection: mathDirection,
+            children: [
+              for (final p in parts)
+                if (p.isMath)
+                  mathWidget(p.text)
+                else
+                  Text(
+                    p.text,
+                    style: textStyle,
+                    softWrap: false,
+                    textDirection: _arabicChar.hasMatch(p.text)
+                        ? TextDirection.rtl
+                        : mathDirection,
+                  ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      content = Text.rich(
+        TextSpan(
+          style: textStyle,
+          children: [
+            for (final p in parts)
+              if (p.isMath)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: mathWidget(p.text),
+                )
+              else
+                TextSpan(text: p.text),
+          ],
+        ),
+        textDirection: mathDirection,
+        textAlign: display ? TextAlign.center : TextAlign.start,
+      );
+
+      if (bgBox) {
+        content = Padding(padding: innerPadding, child: content);
+      }
     }
   }
 
-  if (bgBox) {
-    content = DecoratedBox(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(display ? 8 : 6),
-        border: Border.all(color: border, width: 0.8),
-      ),
-      child: content,
-    );
-  }
+ // if (bgBox) {
+ //   content = DecoratedBox(
+ //     decoration: BoxDecoration(
+ //       color: bg,
+ //       borderRadius: BorderRadius.circular(display ? 8 : 6),
+ //       border: Border.all(color: border, width: 0.8),
+ //     ),
+ //     child: content,
+ //   );
+ // }
 
   return content;
 }
