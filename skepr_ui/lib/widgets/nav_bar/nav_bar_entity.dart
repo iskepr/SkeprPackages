@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 
 class NavBarEntity {
   final String title;
+  final String? screenName;
   final IconData icon;
   final Widget? widget;
   final bool isRight;
@@ -12,6 +13,7 @@ class NavBarEntity {
 
   NavBarEntity({
     required this.title,
+    this.screenName,
     required this.icon,
     this.widget,
     this.isRight = false,

@@ -34,13 +34,14 @@ class SkeprMaterial {
   static BuildContext? Function()? _contextGetter;
   static UserData Function()? _userInfoProvider;
   static String Function()? _appVersionProvider;
-  static void Function(String screenName)? onScreenTracked;
+  static void Function(String screenName, [String? hostRouteName])?
+  onScreenTracked;
 
   static void setup({
     required BuildContext? Function() getContext,
     UserData Function()? userInfoProvider,
     String Function()? appVersionProvider,
-    void Function(String screenName)? onScreenTracked,
+    void Function(String screenName, [String? hostRouteName])? onScreenTracked,
   }) {
     _contextGetter = getContext;
     _userInfoProvider = userInfoProvider;

@@ -12,12 +12,14 @@ class NavBar extends StatefulWidget {
     required this.onPageChanged,
     required this.items,
     this.hasRightAction = false,
+    this.screenHostName,
   });
 
   final int currentIndex;
   final Function(int) onPageChanged;
   final List<NavBarEntity> items;
   final bool hasRightAction;
+  final String? screenHostName;
 
   @override
   State<NavBar> createState() => _NavBarState();
@@ -26,6 +28,7 @@ class NavBar extends StatefulWidget {
 class _NavBarState extends State<NavBar> {
   Timer? _trackTimer;
   int? _lastTrackedIndex;
+  bool _wasCurrent = false;
 
   @override
   void initState() {
@@ -33,6 +36,19 @@ class _NavBarState extends State<NavBar> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _notifyTracked(widget.currentIndex, immediate: true);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    if (isCurrent && !_wasCurrent) {
+      _lastTrackedIndex = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _notifyTracked(widget.currentIndex, immediate: true);
+      });
+    }
+    _wasCurrent = isCurrent;
   }
 
   @override
@@ -45,18 +61,21 @@ class _NavBarState extends State<NavBar> {
 
   void _notifyTracked(int index, {bool immediate = false}) {
     if (index < 0 || index >= widget.items.length) return;
+    _trackTimer?.cancel();
     final entity = widget.items[index];
-    if (entity.widget == null) return;
+    final screenName = entity.screenName?.trim() ?? "";
+    if (entity.widget == null || screenName.isEmpty) {
+      _lastTrackedIndex = null;
+      SkeprMaterial.onScreenTracked?.call("", widget.screenHostName);
+      return;
+    }
 
     void send() {
       if (!mounted || _lastTrackedIndex == index) return;
       _lastTrackedIndex = index;
-      SkeprMaterial.onScreenTracked?.call(
-        entity.widget!.runtimeType.toString(),
-      );
+      SkeprMaterial.onScreenTracked?.call(screenName, widget.screenHostName);
     }
 
-    _trackTimer?.cancel();
     if (immediate) {
       send();
     } else {
