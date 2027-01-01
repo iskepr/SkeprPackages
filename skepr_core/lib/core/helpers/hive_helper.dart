@@ -25,9 +25,7 @@ class HiveHelper {
 
   static Future<void> _openAllBoxes(List<String> boxes) async {
     final allBoxes = {_syncBoxName, ...boxes};
-    for (var box in allBoxes) {
-      await openBoxSafely(box);
-    }
+    await Future.wait(allBoxes.map(openBoxSafely));
   }
 
   static Future<void> openBoxSafely(String boxName) async {
@@ -46,6 +44,16 @@ class HiveHelper {
   }
 
   static Box getBox(String boxName) => Hive.box(boxName);
+
+  static bool isOpen(String boxName) => Hive.isBoxOpen(boxName);
+
+  // فتح صندوق مؤجل عند الحاجة، بالتوازي مع غيره.
+  static Future<void> openBoxes(List<String> boxes) =>
+      Future.wait(boxes.map(openBoxSafely));
+
+  static Future<void> ensureOpen(String boxName) async {
+    if (!Hive.isBoxOpen(boxName)) await openBoxSafely(boxName);
+  }
 
   static Future<void> clear({required List<String> boxes}) async {
     _memoryIdMaps.clear();
@@ -80,9 +88,11 @@ class HiveHelper {
     }
   }
 
-  static bool isListEmpty(String boxName) => Hive.box(boxName).isEmpty;
+  static bool isListEmpty(String boxName) =>
+      !Hive.isBoxOpen(boxName) || Hive.box(boxName).isEmpty;
 
   static Future<void> saveListData<T>(String boxName, List<T> data) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.clear();
     if (data.isNotEmpty) await box.addAll(data);
@@ -90,6 +100,7 @@ class HiveHelper {
   }
 
   static List<T> getListData<T>(String boxName) {
+    if (!Hive.isBoxOpen(boxName)) return [];
     final box = Hive.box(boxName);
     if (box.isEmpty) return [];
 
@@ -105,6 +116,7 @@ class HiveHelper {
   }
 
   static List<T> getListDataByKey<T>(String boxName, String key) {
+    if (!Hive.isBoxOpen(boxName)) return [];
     final box = Hive.box(boxName);
     final data = box.get(key);
     if (data == null) return [];
@@ -116,18 +128,21 @@ class HiveHelper {
     String key,
     List<T> data,
   ) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.put(key, data);
     _memoryIdMaps.remove(boxName);
   }
 
   static Future<void> saveData<T>(String boxName, T data, {String? key}) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.put(key ?? 0, data);
     _memoryIdMaps.remove(boxName);
   }
 
   static T? getData<T>(String boxName, {String? key}) {
+    if (!Hive.isBoxOpen(boxName)) return null;
     final box = Hive.box(boxName);
     final data = box.get(key ?? 0);
     if (data == null) return null;
@@ -135,6 +150,7 @@ class HiveHelper {
   }
 
   static T? getTDataByKey<T>(String boxName, [dynamic key]) {
+    if (!Hive.isBoxOpen(boxName)) return null;
     final box = Hive.box(boxName);
     final data = box.get(key ?? 0);
     if (data == null) return null;
@@ -146,6 +162,7 @@ class HiveHelper {
     String boxName, [
     dynamic key,
   ]) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.put(key ?? 0, data);
     _memoryIdMaps.remove(boxName);
@@ -155,35 +172,41 @@ class HiveHelper {
     String tableName,
     String isoTimestamp,
   ) async {
+    await ensureOpen(_syncBoxName);
     final box = Hive.box(_syncBoxName);
     await box.put("$tableName$_syncSuffix", isoTimestamp);
   }
 
   static Future<void> deleteData(String boxName, {String? key}) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.delete(key ?? 0);
     _memoryIdMaps.remove(boxName);
   }
 
   static Future<void> deleteTDataByKey<T>(String boxName, [dynamic key]) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.delete(key ?? 0);
     _memoryIdMaps.remove(boxName);
   }
 
   static Future<void> deleteListDataByKey(String boxName, String key) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.delete(key);
     _memoryIdMaps.remove(boxName);
   }
 
   static Future<void> deleteAllData(String boxName) async {
+    await ensureOpen(boxName);
     final box = Hive.box(boxName);
     await box.clear();
     _memoryIdMaps.remove(boxName);
   }
 
   static String? getLastSyncTime(String tableName) {
+    if (!Hive.isBoxOpen(_syncBoxName)) return null;
     final box = Hive.box(_syncBoxName);
     return box.get("$tableName$_syncSuffix") as String?;
   }

@@ -249,12 +249,22 @@ class SupabaseService extends DatabaseClient {
   // ── Auth surface ─────────────────────────────────────────────────────────
 
   @override
-  Session? get currentSession => _supabase.auth.currentSession;
+  Session? get currentSession {
+    try {
+      return _supabase.auth.currentSession;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   AppAuthUser? get currentUser {
-    final user = _supabase.auth.currentUser;
-    return user == null ? null : _mapUser(user);
+    try {
+      final user = _supabase.auth.currentUser;
+      return user == null ? null : _mapUser(user);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
